@@ -6,6 +6,8 @@
 
 import { usesMocks } from './config.js'
 import { fromMock, getJson, postJson } from './http.js'
+import { addMockOpenTicket, requestTransition } from './bikesService.js'
+import { currentUser } from './session.js'
 import * as mock from '../data/mock/overview.js'
 
 const USE_MOCKS = usesMocks('alerts')
@@ -32,8 +34,11 @@ export function acknowledgeAlert(alertId) {
  * Open a maintenance ticket from an alert. The bike moves to IN_MAINTENANCE right away
  * (Fleet Management decision), so the UI must ask for confirmation first (RNF05).
  */
-export function createMaintenanceTicket({ alertId, bikeId, reason }) {
+export async function createMaintenanceTicket({ alertId, bikeId, reason }) {
   if (!USE_MOCKS) return postJson('/maintenance-tickets', { alertId, bikeId, reason })
+  // Mock: do what the backend does, so the bike list agrees. A 403/409 from the transition fails the ticket.
+  await requestTransition(bikeId, { event: 'SEND_TO_MAINTENANCE', actorRole: currentUser.role, actorId: currentUser.id, reason })
+  addMockOpenTicket(bikeId)
   mockHandling.set(alertId, 'TICKET_OPEN')
-  return fromMock(null)
+  return null
 }

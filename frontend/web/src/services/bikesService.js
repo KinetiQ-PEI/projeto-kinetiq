@@ -20,6 +20,9 @@ function findMockBike(method, path, bikeId) {
 const mockAllowedEvents = (state, role) =>
   mock.TRANSITIONS.filter((t) => t.from === state && t.roles.includes(role)).map((t) => t.event)
 
+// /bikes/{id}/{resource}, with the ID encoded (it comes from the URL).
+const bikePath = (bikeId, resource) => `/bikes/${encodeURIComponent(bikeId)}/${resource}`
+
 const stateResponse = (bike, role) => ({
   bikeId: bike.bikeId,
   state: bike.state,
@@ -34,17 +37,29 @@ export function listBikes() {
 
 /** Current state and the events this role may request next (`allowedEvents`). */
 export async function getBikeState(bikeId, role) {
-  const path = `/bikes/${bikeId}/state?role=${role}`
+  const query = role ? `?${new URLSearchParams({ role })}` : ''
+  const path = `${bikePath(bikeId, 'state')}${query}`
   if (!USE_MOCKS) return getJson(path)
   return fromMock(stateResponse(findMockBike('GET', path, bikeId), role))
 }
 
 /** State history, most recent first. */
 export async function getBikeTransitions(bikeId) {
-  const path = `/bikes/${bikeId}/transitions`
+  const path = bikePath(bikeId, 'transitions')
   if (!USE_MOCKS) return getJson(path)
   findMockBike('GET', path, bikeId)
-  const rows = store.history.filter((t) => t.bikeId === bikeId)
+  // Same shape as the backend TransitionHistoryItem (the store keeps bikeId only to filter).
+  const rows = store.history
+    .filter((t) => t.bikeId === bikeId)
+    .map(({ fromState, toState, event, actorRole, actorId, reason, occurredAt }) => ({
+      fromState,
+      toState,
+      event,
+      actorRole,
+      actorId,
+      reason,
+      occurredAt,
+    }))
   return fromMock(rows.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)))
 }
 
@@ -53,7 +68,7 @@ export async function getBikeTransitions(bikeId) {
  * state, 403 if the role may not request it. Returns the new state.
  */
 export async function requestTransition(bikeId, { event, actorRole, actorId, reason }) {
-  const path = `/bikes/${bikeId}/transitions`
+  const path = bikePath(bikeId, 'transitions')
   if (!USE_MOCKS) return postJson(path, { event, actorRole, actorId, reason })
 
   const bike = findMockBike('POST', path, bikeId)
@@ -65,4 +80,13 @@ export async function requestTransition(bikeId, { event, actorRole, actorId, rea
   store.history.push({ bikeId, fromState: bike.state, toState: transition.to, event, actorRole, actorId, reason, occurredAt })
   Object.assign(bike, { state: transition.to, stateChangedAt: occurredAt })
   return fromMock(stateResponse(bike, actorRole))
+}
+
+/**
+ * MOCK ONLY: count a maintenance ticket opened by the alerts mock, so the bike list shows it.
+ * The real API counts open tickets itself, so this does nothing when bikes use the API.
+ */
+export function addMockOpenTicket(bikeId) {
+  const bike = store.bikes.find((b) => b.bikeId === bikeId)
+  if (USE_MOCKS && bike) bike.openTickets += 1
 }

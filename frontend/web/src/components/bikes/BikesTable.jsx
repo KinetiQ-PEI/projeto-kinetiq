@@ -23,29 +23,36 @@ export default function BikesTable({ bikes, selectedId, linkSearch }) {
           </tr>
         </thead>
         <tbody>
-          {bikes.map((bike) => (
-            <tr key={bike.bikeId} aria-current={bike.bikeId === selectedId ? 'true' : undefined}>
-              <th scope="row">
-                <Link to={{ pathname: `/bikes/${bike.bikeId}`, search: linkSearch }} className="bikes-table__id">
-                  {bike.bikeId}
-                </Link>
-              </th>
-              <td>
-                <StateBadge state={bike.state} />
-              </td>
-              <td>{bike.zoneName ?? '—'}</td>
-              <td className="is-number">
-                {bike.batteryLevel == null ? '—' : `${bike.batteryLevel}%`}
-                {bike.batteryLevel != null && bike.batteryLevel < LOW_BATTERY_PCT && (
-                  <span className="bikes-table__low">Low</span>
-                )}
-              </td>
-              <td className="is-number">{bike.openTickets || '—'}</td>
-              <td>
-                <time dateTime={bike.stateChangedAt}>{timeAgo(Date.parse(bike.stateChangedAt))}</time>
-              </td>
-            </tr>
-          ))}
+          {bikes.map((bike) => {
+            const selected = bike.bikeId === selectedId
+            return (
+              <tr key={bike.bikeId} aria-current={selected ? 'true' : undefined}>
+                <th scope="row">
+                  <Link
+                    to={{ pathname: `/bikes/${bike.bikeId}`, search: linkSearch }}
+                    className="bikes-table__id"
+                    aria-current={selected ? 'page' : undefined}
+                  >
+                    {bike.bikeId}
+                  </Link>
+                </th>
+                <td>
+                  <StateBadge state={bike.state} />
+                </td>
+                <td>{bike.zoneName ?? '—'}</td>
+                <td className="is-number">
+                  {bike.batteryLevel == null ? '—' : `${bike.batteryLevel}%`}
+                  {bike.batteryLevel != null && bike.batteryLevel < LOW_BATTERY_PCT && (
+                    <span className="bikes-table__low">Low</span>
+                  )}
+                </td>
+                <td className="is-number">{bike.openTickets || '—'}</td>
+                <td>
+                  <time dateTime={bike.stateChangedAt}>{timeAgo(Date.parse(bike.stateChangedAt))}</time>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>

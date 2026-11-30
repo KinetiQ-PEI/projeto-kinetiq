@@ -4,13 +4,25 @@ import DataState from '../components/DataState.jsx'
 import BikeFilters from '../components/bikes/BikeFilters.jsx'
 import BikesTable from '../components/bikes/BikesTable.jsx'
 import useAsync from '../hooks/useAsync.js'
+import { BIKE_STATUS } from '../data/bikeStatus.js'
 import { listBikes } from '../services/bikesService.js'
 import './BikesPage.css'
 
-// Zones that appear in the list, for the zone filter (no extra request).
+// Zones that appear in the list, for the zone filter (no extra request). A zone without a name shows its code.
 function zonesOf(bikes) {
   const byCode = new Map(bikes.filter((b) => b.zoneCode).map((b) => [b.zoneCode, b.zoneName]))
-  return [...byCode].map(([code, name]) => ({ code, name })).sort((a, b) => a.name.localeCompare(b.name))
+  return [...byCode].map(([code, name]) => ({ code, name: name ?? code })).sort((a, b) => a.name.localeCompare(b.name))
+}
+
+// Filters from the URL. An unknown state or zone counts as no filter, so the selects and the list always agree.
+function readFilters(params, zones) {
+  const state = params.get('state') ?? ''
+  const zone = params.get('zone') ?? ''
+  return {
+    q: params.get('q') ?? '',
+    state: Object.hasOwn(BIKE_STATUS, state) ? state : '',
+    zone: zones.some((z) => z.code === zone) ? zone : '',
+  }
 }
 
 function applyFilters(bikes, { q, state, zone }) {
@@ -28,8 +40,9 @@ export default function BikesPage() {
   const [params, setParams] = useSearchParams()
   const { status, data: bikes, reload } = useAsync(listBikes)
 
-  const filters = { q: params.get('q') ?? '', state: params.get('state') ?? '', zone: params.get('zone') ?? '' }
-  const hasFilters = Boolean(filters.q || filters.state || filters.zone)
+  const zones = bikes ? zonesOf(bikes) : []
+  const filters = readFilters(params, zones)
+  const hasFilters = Boolean(filters.q.trim() || filters.state || filters.zone)
 
   function setFilter(key, value) {
     setParams(
@@ -52,7 +65,7 @@ export default function BikesPage() {
       <DataState status={status} hasData={Boolean(bikes)} onRetry={reload}>
         {bikes && (
           <section aria-label="Bike list" className="card bikes-page__list">
-            <BikeFilters filters={filters} zones={zonesOf(bikes)} onChange={setFilter} />
+            <BikeFilters filters={filters} zones={zones} onChange={setFilter} />
 
             {visible.length > 0 ? (
               <BikesTable bikes={visible} selectedId={bikeId} linkSearch={params.toString()} />
