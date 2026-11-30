@@ -2,9 +2,11 @@
 // /bikes/{id}/state and /bikes/{id}/transitions already exist in Fleet Management (PR #4).
 // GET /bikes (from the v_bike_overview view) is a proposal, to confirm with the backend.
 
-import { USE_MOCKS } from './config.js'
+import { usesMocks } from './config.js'
 import { ApiError, fromMock, getJson, postJson } from './http.js'
 import * as mock from '../data/mock/bikes.js'
+
+const USE_MOCKS = usesMocks('bikes')
 
 // Mock-only copy that transitions can change, so the UI behaves like the real service.
 const store = { bikes: structuredClone(mock.bikes), history: structuredClone(mock.history) }

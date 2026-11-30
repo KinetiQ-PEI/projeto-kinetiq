@@ -4,9 +4,11 @@
 // Every alert gets a `handling` field: OPEN, ACKNOWLEDGED or TICKET_OPEN. The API derives it from
 // alerts.acknowledged_at and maintenance_tickets.alert_id (no extra column needed).
 
-import { USE_MOCKS } from './config.js'
+import { usesMocks } from './config.js'
 import { fromMock, getJson, postJson } from './http.js'
 import * as mock from '../data/mock/overview.js'
+
+const USE_MOCKS = usesMocks('alerts')
 
 // Mock-only memory of what the operator did, so it survives page refreshes (polling).
 const mockHandling = new Map()
