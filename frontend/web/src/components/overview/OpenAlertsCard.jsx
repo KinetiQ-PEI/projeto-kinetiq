@@ -10,6 +10,13 @@ import './OpenAlertsCard.css'
 
 const FILTER_LABELS = { ALL: 'All', CRITICAL: 'Critical', WARNING: 'Warning', INFO: 'Info' }
 
+// User-facing text for a failed action. 403/409 come from the Fleet Management state machine.
+function describeError(error, bikeId, action) {
+  if (error?.status === 403) return `You are not allowed to ${action} for ${bikeId}.`
+  if (error?.status === 409) return `Could not ${action}: ${bikeId} changed state (it may already be in maintenance or retired). Refresh and try again.`
+  return `Could not ${action} for ${bikeId}. Try again.`
+}
+
 // Most serious first, then most recent first.
 function byPriority(a, b) {
   const severity = SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity)
@@ -24,25 +31,32 @@ export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onC
   const [expandedId, setExpandedId] = useState(null)
   const [ticketFor, setTicketFor] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
+  const [feedback, setFeedback] = useState(null) // { tone: 'success' | 'error', text }
 
   const zoneName = Object.fromEntries(zones.map((z) => [z.zoneId, z.name]))
   const count = (sev) => alerts.filter((a) => sev === 'ALL' || a.severity === sev).length
   const visible = alerts.filter((a) => severity === 'ALL' || a.severity === severity).sort(byPriority)
 
   async function acknowledge(alert) {
-    await onAcknowledge(alert)
-    setMessage(`Alert for ${alert.bikeId} acknowledged.`)
+    try {
+      await onAcknowledge(alert)
+      setFeedback({ tone: 'success', text: `Alert for ${alert.bikeId} acknowledged.` })
+    } catch (error) {
+      setFeedback({ tone: 'error', text: describeError(error, alert.bikeId, 'acknowledge the alert') })
+    }
   }
 
   async function confirmTicket() {
+    const alert = ticketFor
     setBusy(true)
     try {
-      await onCreateTicket(ticketFor)
-      setMessage(`Maintenance ticket created for ${ticketFor.bikeId}. The bike is now in maintenance.`)
-      setTicketFor(null)
+      await onCreateTicket(alert)
+      setFeedback({ tone: 'success', text: `Maintenance ticket created for ${alert.bikeId}. The bike is now in maintenance.` })
+    } catch (error) {
+      setFeedback({ tone: 'error', text: describeError(error, alert.bikeId, 'create a maintenance ticket') })
     } finally {
       setBusy(false)
+      setTicketFor(null)
     }
   }
 
@@ -87,8 +101,8 @@ export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onC
         </ul>
       )}
 
-      <p role="status" className="sr-only">
-        {message}
+      <p role="status" className={feedback ? `open-alerts__feedback is-${feedback.tone}` : 'sr-only'}>
+        {feedback?.text}
       </p>
 
       <ConfirmDialog

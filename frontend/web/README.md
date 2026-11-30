@@ -36,15 +36,22 @@ página  →  src/services/*Service.js  →  dados falsos (src/data/mock/)   se 
 
 ### Endpoints que o frontend espera (a confirmar com o backend)
 
-| Página | Endpoint | Dados |
-|---|---|---|
-| Overview | `GET /fleet/summary` | Nome da frota, bicicletas registadas, contagem por estado |
-| Overview | `GET /fleet/kpis` | Viagens ativas, duração média, CO₂ |
-| Overview | `GET /fleet/usage/hourly` | Bicicletas em uso por hora |
-| Overview | `GET /alerts?status=open` | Alertas abertos (`FleetAlertEvent`) |
-| Overview | `GET /zones`, `GET /zones/stats` | Zonas e bicicletas por zona e estado |
-| Overview | `POST /alerts/{alertId}/acknowledge` | Marcar um alerta como visto (fica no histórico) |
-| Overview | `POST /maintenance-tickets` | Criar ticket a partir de um alerta (`alertId`, `bikeId`, `reason`); a bicicleta passa a `IN_MAINTENANCE` |
+| Página | Endpoint | Dados | Origem no backend |
+|---|---|---|---|
+| Overview | `GET /fleet/summary` | Nome da frota, bicicletas registadas, contagem por estado | Vista `v_fleet_state_counts` |
+| Overview | `GET /fleet/kpis` | Viagens ativas, duração média | A definir |
+| Overview | `GET /fleet/usage/hourly` | Bicicletas em uso por hora | InfluxDB (`bike_telemetry_hourly`) |
+| Overview | `GET /zones`, `GET /zones/stats` | Zonas (código + nome) e bicicletas por zona e estado | Tabela `zones` |
+| Overview | `GET /alerts?status=open` | Alertas abertos (`FleetAlertEvent` + `handling`) | Tabela `alerts`; `handling` derivado de `acknowledged_at` e de `maintenance_tickets.alert_id` |
+| Overview | `POST /alerts/{alertId}/acknowledge` | Marcar um alerta como visto (fica no histórico) | `alerts.acknowledged_at` |
+| Overview | `POST /maintenance-tickets` | Criar ticket a partir de um alerta (`alertId`, `bikeId`, `reason`) | Faz internamente a transição `SEND_TO_MAINTENANCE`, para o histórico e o evento no Kafka ficarem certos |
+| Bikes | `GET /bikes` | Lista com estado, bateria, zona e tickets abertos | Vista `v_bike_overview` |
+| Bikes | `GET /bikes/{id}/state?role=` | Estado atual e eventos permitidos para o papel | ✅ Já existe (Fleet Management, PR #4) |
+| Bikes | `POST /bikes/{id}/transitions` | Pedir uma mudança de estado | ✅ Já existe (PR #4) |
+| Bikes | `GET /bikes/{id}/transitions` | Histórico de estados | ✅ Já existe (PR #4) |
+
+Erros: 403 (o papel não pode fazer a transição) e 409 (a bicicleta mudou de estado entretanto) são
+mostrados ao utilizador com uma mensagem clara.
 
 ### Papéis
 

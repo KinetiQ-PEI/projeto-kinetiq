@@ -1,7 +1,8 @@
 // Alerts (RF10, RF11, RF12).
 // TODO (to confirm with the backend team): endpoint paths are a proposal.
 //
-// Every alert gets a UI-only `handling` field: OPEN, ACKNOWLEDGED or TICKET_OPEN.
+// Every alert gets a `handling` field: OPEN, ACKNOWLEDGED or TICKET_OPEN. The API derives it from
+// alerts.acknowledged_at and maintenance_tickets.alert_id (no extra column needed).
 
 import { USE_MOCKS } from './config.js'
 import { fromMock, getJson, postJson } from './http.js'
