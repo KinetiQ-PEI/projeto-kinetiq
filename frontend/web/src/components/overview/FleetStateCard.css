@@ -19,10 +19,25 @@
   list-style: none;
 }
 
+/* Link to /bikes?state=…: looks like the legend, shows it is clickable on hover. */
 .fleet-state__item {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.fleet-state__item:hover {
+  background: var(--color-primary-soft);
+}
+
+.fleet-state__item:hover .fleet-state__label {
+  color: var(--color-primary);
+  text-decoration: underline;
 }
 
 .fleet-state__label {

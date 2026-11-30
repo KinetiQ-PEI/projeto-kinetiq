@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Card from '../Card.jsx'
 import ConfirmDialog from '../ConfirmDialog.jsx'
@@ -23,6 +23,8 @@ function byPriority(a, b) {
   return severity !== 0 ? severity : b.timestamp - a.timestamp
 }
 
+const titleIdOf = (alertId) => `alert-title-${alertId}`
+
 // Open alerts with severity filter and quick actions (RF10, RF11, RF12).
 // "Create maintenance ticket" moves the bike to IN_MAINTENANCE at once, so it asks first (RNF05).
 // Actions depend on the user's role (RNF08).
@@ -32,6 +34,15 @@ export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onC
   const [ticketFor, setTicketFor] = useState(null)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState(null) // { tone: 'success' | 'error', text }
+  // { alertId } after an action. A new object each time, so the effect runs again for the same alert.
+  const [focusRequest, setFocusRequest] = useState(null)
+
+  // WCAG 2.4.3: the action button disappears once the alert is handled, so focus moves to the alert's
+  // title instead of being lost. This parent effect runs after ConfirmDialog's, which returns focus to
+  // the button that opened it when it closes.
+  useEffect(() => {
+    if (focusRequest) document.getElementById(titleIdOf(focusRequest.alertId))?.focus()
+  }, [focusRequest])
 
   const zoneName = Object.fromEntries(zones.map((z) => [z.zoneId, z.name]))
   const count = (sev) => alerts.filter((a) => sev === 'ALL' || a.severity === sev).length
@@ -44,6 +55,7 @@ export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onC
     } catch (error) {
       setFeedback({ tone: 'error', text: describeError(error, alert.bikeId, 'acknowledge the alert') })
     }
+    setFocusRequest({ alertId: alert.alertId })
   }
 
   async function confirmTicket() {
@@ -57,6 +69,7 @@ export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onC
     } finally {
       setBusy(false)
       setTicketFor(null)
+      setFocusRequest({ alertId: alert.alertId })
     }
   }
 
@@ -89,6 +102,7 @@ export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onC
             <AlertRow
               key={alert.alertId}
               alert={alert}
+              titleId={titleIdOf(alert.alertId)}
               zoneName={zoneName[alert.zoneId]}
               expanded={expandedId === alert.alertId}
               onToggle={() => setExpandedId((id) => (id === alert.alertId ? null : alert.alertId))}

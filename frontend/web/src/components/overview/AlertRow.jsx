@@ -15,7 +15,7 @@ const HANDLING_LABEL = {
 }
 
 // One alert: severity, 1-line title, bike pill, zone, time. Clicking the title shows the actions.
-export default function AlertRow({ alert, zoneName, expanded, onToggle, canAcknowledge, canCreateTicket, onAcknowledge, onCreateTicket }) {
+export default function AlertRow({ alert, titleId, zoneName, expanded, onToggle, canAcknowledge, canCreateTicket, onAcknowledge, onCreateTicket }) {
   const { label, Icon } = SEVERITY[alert.severity] ?? SEVERITY.INFO
   const sev = alert.severity.toLowerCase()
   const handled = alert.handling !== 'OPEN'
@@ -30,6 +30,7 @@ export default function AlertRow({ alert, zoneName, expanded, onToggle, canAckno
 
       <div className="alert-row__main">
         <button
+          id={titleId}
           type="button"
           className="alert-row__title"
           aria-expanded={expanded}
