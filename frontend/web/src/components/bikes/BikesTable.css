@@ -1,0 +1,26 @@
+.bikes-table {
+  min-width: 680px;
+}
+
+.bikes-table__id {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.bikes-table tbody tr[aria-current='true'] {
+  background: var(--color-primary-soft);
+}
+
+/* Low battery is shown as text, not only as a colour (WCAG 1.4.1). */
+.bikes-table__low {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

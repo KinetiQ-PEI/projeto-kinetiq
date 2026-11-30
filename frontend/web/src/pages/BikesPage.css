@@ -1,0 +1,11 @@
+.bikes-page__list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bikes-page__count {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}

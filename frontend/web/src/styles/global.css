@@ -135,3 +135,15 @@ a:focus-visible,
   border-color: var(--color-border);
   background: var(--color-surface);
 }
+
+/* Button that looks like a link (actions inside a sentence). */
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
