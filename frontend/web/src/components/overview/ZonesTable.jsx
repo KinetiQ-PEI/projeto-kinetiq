@@ -16,8 +16,8 @@ export default function ZonesTable({ zones, zoneStats }) {
         </Link>
       }
     >
-      <div className="zones-table__scroll">
-        <table className="zones-table">
+      <div className="table-scroll">
+        <table className="data-table zones-table">
           <caption className="sr-only">Bikes per zone and state</caption>
           <thead>
             <tr>
@@ -59,7 +59,7 @@ export default function ZonesTable({ zones, zoneStats }) {
           </tbody>
         </table>
       </div>
-      {zoneStats.length === 0 && <p className="zones-table__empty">No zones match the filter.</p>}
+      {zoneStats.length === 0 && <p className="table-empty">No zones match the filter.</p>}
     </Card>
   )
 }
