@@ -6,14 +6,14 @@ import BikeActions from './BikeActions.jsx'
 import useAsync from '../../hooks/useAsync.js'
 import { getBikeState, getBikeTransitions } from '../../services/bikesService.js'
 import { BIKE_STATUS, BIKE_STATUS_ORDER } from '../../data/bikeStatus.js'
-import { LIFECYCLE_EVENTS } from '../../data/lifecycle.js'
+import { eventLabel } from '../../data/lifecycle.js'
 import { timeAgo } from '../../utils/format.js'
 import './BikeDetail.css'
 
 function nextStepText(state, allowedEvents) {
   if (state === 'RETIRED') return 'Retired is final: no further changes are possible.'
   if (allowedEvents.length === 0) return 'Your role cannot change the state of this bike.'
-  return `Allowed next: ${allowedEvents.map((e) => LIFECYCLE_EVENTS[e] ?? e).join(', ')}.`
+  return `Allowed next: ${allowedEvents.map(eventLabel).join(', ')}.`
 }
 
 // Detail panel of one bike (RF06, RF07): current state, what can happen next for this role, history
@@ -29,6 +29,22 @@ export default function BikeDetail({ bikeId, user, summary, closeTo, onChanged }
   const [feedback, setFeedback] = useState(null) // { tone: 'success' | 'error', text }
   const [focusRequest, setFocusRequest] = useState(null)
   const titleRef = useRef(null)
+
+  // WCAG 2.4.3: opening a bike moves focus to the panel title (the page gives each bike its own panel, key).
+  useEffect(() => {
+    titleRef.current?.focus({ preventScroll: true })
+  }, [])
+
+  // On narrow screens the panel sits below the list. Once its content is in (the page is tall enough), bring
+  // the title to the top, below the sticky header (scroll-padding-top). Focus alone would only scroll until
+  // the title peeks in at the bottom of the screen.
+  const settled = Boolean(data) || status === 'error'
+  useEffect(() => {
+    const title = titleRef.current
+    if (!settled || !title) return
+    const { top, bottom } = title.getBoundingClientRect()
+    if (top < 0 || bottom > window.innerHeight) title.scrollIntoView({ block: 'start' })
+  }, [settled])
 
   // WCAG 2.4.3: after an action its button may disappear (new state), so focus goes to the panel title.
   // Runs after ConfirmDialog has closed and returned focus to the button.
@@ -66,6 +82,15 @@ export default function BikeDetail({ bikeId, user, summary, closeTo, onChanged }
               </button>
             </>
           )}
+        </div>
+      )}
+
+      {status === 'error' && bike && (
+        <div role="alert" className="bike-detail__message">
+          <p>Could not refresh this bike. The details below may be out of date.</p>
+          <button type="button" className="button" onClick={reload}>
+            Try again
+          </button>
         </div>
       )}
 

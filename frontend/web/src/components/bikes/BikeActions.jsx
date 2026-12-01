@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import ConfirmDialog from '../ConfirmDialog.jsx'
 import { requestTransition } from '../../services/bikesService.js'
-import { LIFECYCLE_EVENTS } from '../../data/lifecycle.js'
+import { eventLabel } from '../../data/lifecycle.js'
 import { describeActionError } from '../../utils/errors.js'
 
 // What each event does, shown in the confirmation (RNF05: actions with operational impact ask first).
@@ -23,6 +23,7 @@ export default function BikeActions({ bike, user, onDone, onError }) {
   const [typedId, setTypedId] = useState('')
   const [busy, setBusy] = useState(false)
   const reasonId = useId()
+  const reasonHintId = useId()
   const typedIdId = useId()
 
   if (bike.allowedEvents.length === 0) return null
@@ -34,7 +35,7 @@ export default function BikeActions({ bike, user, onDone, onError }) {
   }
 
   async function confirm() {
-    const label = LIFECYCLE_EVENTS[event] ?? event
+    const label = eventLabel(event)
     setBusy(true)
     try {
       await requestTransition(bike.bikeId, {
@@ -65,15 +66,16 @@ export default function BikeActions({ bike, user, onDone, onError }) {
             className={e === 'RETIRE' ? 'button button--danger' : 'button'}
             onClick={() => open(e)}
           >
-            {LIFECYCLE_EVENTS[e] ?? e}
+            {eventLabel(e)}
           </button>
         ))}
       </div>
 
       <ConfirmDialog
         open={Boolean(event)}
-        title={event ? `${LIFECYCLE_EVENTS[event] ?? event} ${bike.bikeId}?` : ''}
-        confirmLabel={LIFECYCLE_EVENTS[event] ?? 'Confirm'}
+        title={event ? `${eventLabel(event)} ${bike.bikeId}?` : ''}
+        confirmLabel={event ? eventLabel(event) : 'Confirm'}
+        tone={retiring ? 'danger' : 'primary'}
         busy={busy}
         confirmDisabled={retiring && typedId.trim().toUpperCase() !== bike.bikeId}
         onConfirm={confirm}
@@ -89,9 +91,13 @@ export default function BikeActions({ bike, user, onDone, onError }) {
             className="field__control bike-actions__reason"
             rows={2}
             maxLength={REASON_MAX}
+            aria-describedby={reasonHintId}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
+          <span id={reasonHintId} className="field__hint">
+            Up to {REASON_MAX} characters.
+          </span>
         </div>
         {retiring && (
           <div className="field bike-actions__confirm-id">

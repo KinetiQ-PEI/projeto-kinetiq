@@ -7,6 +7,9 @@ export const LIFECYCLE_EVENTS = {
   RETIRE: 'Retire bike',
 }
 
+/** Label of a lifecycle event; an event the UI does not know yet shows its API name. */
+export const eventLabel = (event) => LIFECYCLE_EVENTS[event] ?? event
+
 export const ACTOR_ROLES = {
   RIDER: 'Rider',
   FLEET_OPERATOR: 'Fleet operator',

@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import StateBadge from '../StateBadge.jsx'
 import { timeAgo } from '../../utils/format.js'
@@ -7,17 +6,11 @@ import './BikesTable.css'
 const LOW_BATTERY_PCT = 20
 
 // List of bikes (v_bike_overview). `selectedId` marks the bike open in the detail panel;
-// `linkSearch` keeps the current filters when opening a bike; `focusBikeId` gets keyboard focus
-// (used after closing the detail panel, WCAG 2.4.3).
-export default function BikesTable({ bikes, selectedId, linkSearch, focusBikeId }) {
-  const ref = useRef(null)
-
-  useEffect(() => {
-    if (focusBikeId) ref.current?.querySelector(`[data-bike-id="${CSS.escape(focusBikeId)}"]`)?.focus()
-  }, [focusBikeId])
-
+// `linkSearch` keeps the current filters when opening a bike. `data-bike-id` lets the page focus a row's
+// link after the detail panel closes.
+export default function BikesTable({ bikes, selectedId, linkSearch }) {
   return (
-    <div className="table-scroll" ref={ref}>
+    <div className="table-scroll">
       <table className="data-table bikes-table">
         <caption className="sr-only">Bikes, with state, zone, battery and open maintenance tickets</caption>
         <thead>

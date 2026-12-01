@@ -29,3 +29,15 @@
   justify-content: flex-end;
   gap: 10px;
 }
+
+/* Confirm button for actions that cannot be undone (e.g. Retire). White on #b42318 is 6.5:1. */
+.confirm-dialog__confirm--danger,
+.confirm-dialog__confirm--danger:hover {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: #ffffff;
+}
+
+.confirm-dialog__confirm--danger:hover:not(:disabled) {
+  filter: brightness(0.9);
+}

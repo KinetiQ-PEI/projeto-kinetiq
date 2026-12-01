@@ -1,4 +1,4 @@
-import { ACTOR_ROLES, LIFECYCLE_EVENTS } from '../../data/lifecycle.js'
+import { ACTOR_ROLES, eventLabel } from '../../data/lifecycle.js'
 import { BIKE_STATUS } from '../../data/bikeStatus.js'
 import { formatDateTime } from '../../utils/format.js'
 
@@ -16,7 +16,7 @@ export default function BikeHistory({ items }) {
             {formatDateTime(item.occurredAt)}
           </time>
           <span className="bike-history__what">
-            {LIFECYCLE_EVENTS[item.event] ?? item.event}: {label(item.fromState)}{' '}
+            {eventLabel(item.event)}: {label(item.fromState)}{' '}
             <span aria-hidden="true">→</span>
             <span className="sr-only">to</span> {label(item.toState)}
           </span>

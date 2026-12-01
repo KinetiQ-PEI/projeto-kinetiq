@@ -1,4 +1,5 @@
-import { useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader.jsx'
 import DataState from '../components/DataState.jsx'
 import BikeFilters from '../components/bikes/BikeFilters.jsx'
@@ -41,8 +42,19 @@ export default function BikesPage() {
   const { bikeId } = useParams()
   const [params, setParams] = useSearchParams()
   const { status, data: bikes, reload } = useAsync(listBikes)
-  // Set by "Close" in the detail panel, so focus goes back to that bike in the list.
+  // Set by "Close" in the detail panel, so focus goes back to that bike in the list (WCAG 2.4.3).
   const focusBikeId = useLocation().state?.focusBikeId
+  const listRef = useRef(null)
+  const hasBikes = Boolean(bikes)
+
+  // Runs once the list is on screen. If the bike is no longer listed (e.g. it left the current filter),
+  // focus goes to the list itself instead of being lost.
+  useEffect(() => {
+    if (!focusBikeId || !hasBikes) return
+    const list = listRef.current
+    const link = list?.querySelector(`[data-bike-id="${CSS.escape(focusBikeId)}"]`)
+    ;(link ?? list)?.focus()
+  }, [focusBikeId, hasBikes])
 
   const zones = bikes ? zonesOf(bikes) : []
   const filters = readFilters(params, zones)
@@ -63,6 +75,11 @@ export default function BikesPage() {
   const visible = bikes ? applyFilters(bikes, filters) : []
   const listLink = { pathname: '/bikes', search: params.toString() }
 
+  // Bike IDs are upper case (MB-2026-017); a typed /bikes/mb-2026-017 opens the same bike.
+  if (bikeId && bikeId !== bikeId.toUpperCase()) {
+    return <Navigate replace to={{ pathname: `/bikes/${encodeURIComponent(bikeId.toUpperCase())}`, search: params.toString() }} />
+  }
+
   return (
     <>
       <PageHeader title="Bikes" subtitle={bikes && `${bikes.length} bikes in the fleet`} />
@@ -70,16 +87,11 @@ export default function BikesPage() {
       <div className={bikeId ? 'bikes-page__layout has-detail' : 'bikes-page__layout'}>
         <DataState status={status} hasData={Boolean(bikes)} onRetry={reload}>
           {bikes && (
-            <section aria-label="Bike list" className="card bikes-page__list">
+            <section ref={listRef} tabIndex={-1} aria-label="Bike list" className="card bikes-page__list">
               <BikeFilters filters={filters} zones={zones} onChange={setFilter} />
 
               {visible.length > 0 ? (
-                <BikesTable
-                  bikes={visible}
-                  selectedId={bikeId}
-                  linkSearch={params.toString()}
-                  focusBikeId={focusBikeId}
-                />
+                <BikesTable bikes={visible} selectedId={bikeId} linkSearch={params.toString()} />
               ) : (
                 <p className="table-empty">
                   No bikes match these filters.{' '}
