@@ -3,9 +3,11 @@ import PageHeader from '../components/PageHeader.jsx'
 import DataState from '../components/DataState.jsx'
 import BikeFilters from '../components/bikes/BikeFilters.jsx'
 import BikesTable from '../components/bikes/BikesTable.jsx'
+import BikeDetail from '../components/bikes/BikeDetail.jsx'
 import useAsync from '../hooks/useAsync.js'
 import { BIKE_STATUS } from '../data/bikeStatus.js'
 import { listBikes } from '../services/bikesService.js'
+import { currentUser } from '../services/session.js'
 import './BikesPage.css'
 
 // Zones that appear in the list, for the zone filter (no extra request). A zone without a name shows its code.
@@ -57,34 +59,49 @@ export default function BikesPage() {
   }
 
   const visible = bikes ? applyFilters(bikes, filters) : []
+  const listLink = { pathname: '/bikes', search: params.toString() }
 
   return (
     <>
       <PageHeader title="Bikes" subtitle={bikes && `${bikes.length} bikes in the fleet`} />
 
-      <DataState status={status} hasData={Boolean(bikes)} onRetry={reload}>
-        {bikes && (
-          <section aria-label="Bike list" className="card bikes-page__list">
-            <BikeFilters filters={filters} zones={zones} onChange={setFilter} />
+      <div className={bikeId ? 'bikes-page__layout has-detail' : 'bikes-page__layout'}>
+        <DataState status={status} hasData={Boolean(bikes)} onRetry={reload}>
+          {bikes && (
+            <section aria-label="Bike list" className="card bikes-page__list">
+              <BikeFilters filters={filters} zones={zones} onChange={setFilter} />
 
-            {visible.length > 0 ? (
-              <BikesTable bikes={visible} selectedId={bikeId} linkSearch={params.toString()} />
-            ) : (
-              <p className="table-empty">
-                No bikes match these filters.{' '}
-                <button type="button" className="link-button" onClick={() => setParams({}, { replace: true })}>
-                  Clear filters
-                </button>
+              {visible.length > 0 ? (
+                <BikesTable bikes={visible} selectedId={bikeId} linkSearch={params.toString()} />
+              ) : (
+                <p className="table-empty">
+                  No bikes match these filters.{' '}
+                  <button type="button" className="link-button" onClick={() => setParams({}, { replace: true })}>
+                    Clear filters
+                  </button>
+                </p>
+              )}
+
+              <p className="bikes-page__count" role="status">
+                Showing {visible.length} of {bikes.length}
+                {hasFilters && ' (filtered)'}
               </p>
-            )}
+            </section>
+          )}
+        </DataState>
 
-            <p className="bikes-page__count" role="status">
-              Showing {visible.length} of {bikes.length}
-              {hasFilters && ' (filtered)'}
-            </p>
-          </section>
+        {/* key: a new bike starts with a fresh panel (no data from the previous one). */}
+        {bikeId && (
+          <BikeDetail
+            key={bikeId}
+            bikeId={bikeId}
+            user={currentUser}
+            summary={bikes?.find((b) => b.bikeId === bikeId)}
+            closeTo={listLink}
+            onChanged={reload}
+          />
         )}
-      </DataState>
+      </div>
     </>
   )
 }

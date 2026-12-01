@@ -1,0 +1,159 @@
+.bike-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bike-detail__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.bike-detail__title {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 20px;
+  letter-spacing: 0;
+}
+
+.bike-detail__state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.bike-detail__since,
+.bike-detail__next {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.bike-detail__next {
+  margin: 8px 0 0;
+}
+
+.bike-detail__message p {
+  margin: 0 0 10px;
+}
+
+.bike-detail__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.bike-detail__facts dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-subtle);
+}
+
+.bike-detail__facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bike-detail__subtitle {
+  margin-bottom: 8px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  letter-spacing: normal;
+}
+
+/* Lifecycle steps; the current one is marked by text ("· now") and aria-current, not only by colour. */
+.lifecycle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lifecycle__step {
+  padding: 3px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+.lifecycle__step.is-current {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.bike-history {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bike-history__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.bike-history__when,
+.bike-history__who {
+  font-size: 12.5px;
+  color: var(--color-text-subtle);
+}
+
+.bike-history__what {
+  font-weight: 600;
+}
+
+.bike-detail__title:focus {
+  outline: none;
+}
+
+.bike-detail__title:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+}
+
+.bike-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bike-actions__reason {
+  border-radius: 10px;
+  resize: vertical;
+}
+
+.bike-actions__confirm-id {
+  margin-top: 12px;
+}
+
+/* Result of an action (success or error), announced to screen readers. */
+.bike-detail__feedback {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.bike-detail__feedback.is-success {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.bike-detail__feedback.is-error {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}

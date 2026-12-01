@@ -1,0 +1,113 @@
+import { useId, useState } from 'react'
+import ConfirmDialog from '../ConfirmDialog.jsx'
+import { requestTransition } from '../../services/bikesService.js'
+import { LIFECYCLE_EVENTS } from '../../data/lifecycle.js'
+import { describeActionError } from '../../utils/errors.js'
+
+// What each event does, shown in the confirmation (RNF05: actions with operational impact ask first).
+const CONSEQUENCES = {
+  START_TRIP: 'The bike will be marked as in use.',
+  END_TRIP: 'The trip ends and the bike becomes available again.',
+  SEND_TO_MAINTENANCE: 'The bike is taken out of service right away (In maintenance).',
+  COMPLETE_REPAIR: 'The bike goes back to the fleet as Available.',
+  RETIRE: 'The bike leaves the active fleet and the live map. Its history is kept. This cannot be undone.',
+}
+
+const REASON_MAX = 500 // same limit as the API
+
+// Buttons for the events the API allows for this role (allowedEvents), each with a confirmation.
+// Retiring also asks to type the bike ID, as in the mockup. `onDone(message)` runs after a success.
+export default function BikeActions({ bike, user, onDone, onError }) {
+  const [event, setEvent] = useState(null)
+  const [reason, setReason] = useState('')
+  const [typedId, setTypedId] = useState('')
+  const [busy, setBusy] = useState(false)
+  const reasonId = useId()
+  const typedIdId = useId()
+
+  if (bike.allowedEvents.length === 0) return null
+
+  function open(next) {
+    setEvent(next)
+    setReason('')
+    setTypedId('')
+  }
+
+  async function confirm() {
+    const label = LIFECYCLE_EVENTS[event] ?? event
+    setBusy(true)
+    try {
+      await requestTransition(bike.bikeId, {
+        event,
+        actorRole: user.role,
+        actorId: user.id,
+        reason: reason.trim() || null,
+      })
+      onDone(`${label}: done for ${bike.bikeId}.`)
+    } catch (error) {
+      onError(describeActionError(error, bike.bikeId, label.toLowerCase()))
+    } finally {
+      setBusy(false)
+      setEvent(null)
+    }
+  }
+
+  const retiring = event === 'RETIRE'
+
+  return (
+    <div>
+      <h3 className="bike-detail__subtitle">Actions</h3>
+      <div className="bike-actions">
+        {bike.allowedEvents.map((e) => (
+          <button
+            key={e}
+            type="button"
+            className={e === 'RETIRE' ? 'button button--danger' : 'button'}
+            onClick={() => open(e)}
+          >
+            {LIFECYCLE_EVENTS[e] ?? e}
+          </button>
+        ))}
+      </div>
+
+      <ConfirmDialog
+        open={Boolean(event)}
+        title={`${LIFECYCLE_EVENTS[event] ?? event} ${bike.bikeId}?`}
+        confirmLabel={LIFECYCLE_EVENTS[event] ?? 'Confirm'}
+        busy={busy}
+        confirmDisabled={retiring && typedId.trim().toUpperCase() !== bike.bikeId}
+        onConfirm={confirm}
+        onCancel={() => setEvent(null)}
+      >
+        <p>{CONSEQUENCES[event]}</p>
+        <div className="field">
+          <label htmlFor={reasonId} className="field__label">
+            Reason (optional)
+          </label>
+          <textarea
+            id={reasonId}
+            className="field__control bike-actions__reason"
+            rows={2}
+            maxLength={REASON_MAX}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </div>
+        {retiring && (
+          <div className="field bike-actions__confirm-id">
+            <label htmlFor={typedIdId} className="field__label">
+              Type {bike.bikeId} to confirm
+            </label>
+            <input
+              id={typedIdId}
+              className="field__control"
+              autoComplete="off"
+              value={typedId}
+              onChange={(e) => setTypedId(e.target.value)}
+            />
+          </div>
+        )}
+      </ConfirmDialog>
+    </div>
+  )
+}
