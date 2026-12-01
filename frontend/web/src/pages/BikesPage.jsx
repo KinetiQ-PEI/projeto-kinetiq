@@ -1,4 +1,4 @@
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader.jsx'
 import DataState from '../components/DataState.jsx'
 import BikeFilters from '../components/bikes/BikeFilters.jsx'
@@ -41,6 +41,8 @@ export default function BikesPage() {
   const { bikeId } = useParams()
   const [params, setParams] = useSearchParams()
   const { status, data: bikes, reload } = useAsync(listBikes)
+  // Set by "Close" in the detail panel, so focus goes back to that bike in the list.
+  const focusBikeId = useLocation().state?.focusBikeId
 
   const zones = bikes ? zonesOf(bikes) : []
   const filters = readFilters(params, zones)
@@ -72,7 +74,12 @@ export default function BikesPage() {
               <BikeFilters filters={filters} zones={zones} onChange={setFilter} />
 
               {visible.length > 0 ? (
-                <BikesTable bikes={visible} selectedId={bikeId} linkSearch={params.toString()} />
+                <BikesTable
+                  bikes={visible}
+                  selectedId={bikeId}
+                  linkSearch={params.toString()}
+                  focusBikeId={focusBikeId}
+                />
               ) : (
                 <p className="table-empty">
                   No bikes match these filters.{' '}

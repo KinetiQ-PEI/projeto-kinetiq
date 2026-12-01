@@ -49,7 +49,7 @@ export default function BikeDetail({ bikeId, user, summary, closeTo, onChanged }
         <h2 id="bike-detail-title" ref={titleRef} tabIndex={-1} className="bike-detail__title">
           {bikeId}
         </h2>
-        <Link to={closeTo} className="card__link">
+        <Link to={closeTo} state={{ focusBikeId: bikeId }} className="card__link">
           Close<span className="sr-only"> bike details</span>
         </Link>
       </div>

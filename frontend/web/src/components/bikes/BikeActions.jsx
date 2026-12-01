@@ -72,7 +72,7 @@ export default function BikeActions({ bike, user, onDone, onError }) {
 
       <ConfirmDialog
         open={Boolean(event)}
-        title={`${LIFECYCLE_EVENTS[event] ?? event} ${bike.bikeId}?`}
+        title={event ? `${LIFECYCLE_EVENTS[event] ?? event} ${bike.bikeId}?` : ''}
         confirmLabel={LIFECYCLE_EVENTS[event] ?? 'Confirm'}
         busy={busy}
         confirmDisabled={retiring && typedId.trim().toUpperCase() !== bike.bikeId}
