@@ -4,7 +4,7 @@ import './ConfirmDialog.css'
 // Modal confirmation for actions with operational impact (RNF05).
 // Uses the native <dialog>: focus stays inside, Esc cancels, and focus returns to the
 // button that opened it. "Cancel" comes first, so it gets the initial focus and Enter never confirms by accident.
-export default function ConfirmDialog({ open, title, children, confirmLabel, busy, onConfirm, onCancel }) {
+export default function ConfirmDialog({ open, title, children, confirmLabel, busy, confirmDisabled = false, onConfirm, onCancel }) {
   const ref = useRef(null)
   const titleId = useId()
 
@@ -33,7 +33,7 @@ export default function ConfirmDialog({ open, title, children, confirmLabel, bus
         <button type="button" className="button" onClick={onCancel} disabled={busy}>
           Cancel
         </button>
-        <button type="button" className="button button--primary" onClick={onConfirm} disabled={busy}>
+        <button type="button" className="button button--primary" onClick={onConfirm} disabled={busy || confirmDisabled}>
           {busy ? 'Working…' : confirmLabel}
         </button>
       </div>

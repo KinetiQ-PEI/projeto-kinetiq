@@ -6,16 +6,10 @@ import SegmentedControl from '../SegmentedControl.jsx'
 import AlertRow from './AlertRow.jsx'
 import { SEVERITY_ORDER } from '../../data/alerts.js'
 import { can } from '../../data/permissions.js'
+import { describeActionError } from '../../utils/errors.js'
 import './OpenAlertsCard.css'
 
 const FILTER_LABELS = { ALL: 'All', CRITICAL: 'Critical', WARNING: 'Warning', INFO: 'Info' }
-
-// User-facing text for a failed action. 403/409 come from the Fleet Management state machine.
-function describeError(error, bikeId, action) {
-  if (error?.status === 403) return `You are not allowed to ${action} for ${bikeId}.`
-  if (error?.status === 409) return `Could not ${action}: ${bikeId} changed state (it may already be in maintenance or retired). Refresh and try again.`
-  return `Could not ${action} for ${bikeId}. Try again.`
-}
 
 // Most serious first, then most recent first.
 function byPriority(a, b) {
@@ -53,7 +47,7 @@ export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onC
       await onAcknowledge(alert)
       setFeedback({ tone: 'success', text: `Alert for ${alert.bikeId} acknowledged.` })
     } catch (error) {
-      setFeedback({ tone: 'error', text: describeError(error, alert.bikeId, 'acknowledge the alert') })
+      setFeedback({ tone: 'error', text: describeActionError(error, alert.bikeId, 'acknowledge the alert') })
     }
     setFocusRequest({ alertId: alert.alertId })
   }
@@ -65,7 +59,7 @@ export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onC
       await onCreateTicket(alert)
       setFeedback({ tone: 'success', text: `Maintenance ticket created for ${alert.bikeId}. The bike is now in maintenance.` })
     } catch (error) {
-      setFeedback({ tone: 'error', text: describeError(error, alert.bikeId, 'create a maintenance ticket') })
+      setFeedback({ tone: 'error', text: describeActionError(error, alert.bikeId, 'create a maintenance ticket') })
     } finally {
       setBusy(false)
       setTicketFor(null)
