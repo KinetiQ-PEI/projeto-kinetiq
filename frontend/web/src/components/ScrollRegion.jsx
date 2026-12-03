@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-// .table-scroll wrapper for tables without links: when the table is wider than the screen, the box
-// becomes focusable so keyboard users can scroll it (WCAG 2.1.1, axe scrollable-region-focusable).
-export default function ScrollRegion({ label, children }) {
+// Scroll box for content without focusable items (tables without links, charts): when the content is
+// wider than the screen, the box becomes focusable so keyboard users can scroll it (WCAG 2.1.1, axe
+// scrollable-region-focusable). `className` defaults to the table wrapper style.
+export default function ScrollRegion({ label, className = 'table-scroll', children }) {
   const ref = useRef(null)
   const [scrolls, setScrolls] = useState(false)
 
@@ -16,7 +17,7 @@ export default function ScrollRegion({ label, children }) {
   return (
     <div
       ref={ref}
-      className="table-scroll"
+      className={className}
       {...(scrolls && { tabIndex: 0, role: 'region', 'aria-label': `${label} (scrolls sideways)` })}
     >
       {children}

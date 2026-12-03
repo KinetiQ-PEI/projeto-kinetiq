@@ -1,4 +1,5 @@
 import Card from '../Card.jsx'
+import ScrollRegion from '../ScrollRegion.jsx'
 import { twoDigits } from '../../utils/format.js'
 import './HourlyUsageChart.css'
 
@@ -15,7 +16,7 @@ export default function HourlyUsageChart({ dateLabel, points }) {
   return (
     <Card title="Bikes in use per hour" meta={`${dateLabel} · peak ${peak.bikes} at ${twoDigits(peak.hour)}:00`}>
 
-      <div className="hourly-usage__scroll">
+      <ScrollRegion label="Bikes in use per hour chart" className="hourly-usage__scroll">
         <div className="hourly-usage__chart" aria-hidden="true">
           <div className="hourly-usage__bars">
             {points.map((p) => (
@@ -32,27 +33,31 @@ export default function HourlyUsageChart({ dateLabel, points }) {
             ))}
           </div>
         </div>
-      </div>
+      </ScrollRegion>
 
-      <table className="sr-only">
-        <caption>
-          Bikes in use per hour, {first}:00 to {last}:00, {dateLabel}
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Hour</th>
-            <th scope="col">Bikes in use</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.hour}>
-              <td>{twoDigits(p.hour)}:00</td>
-              <td>{p.bikes}</td>
+      {/* The wrapper is the 1 px box: a table is never narrower than its content, so on its own it made the
+          page 6 px wider at 390 px (WCAG 1.4.10). */}
+      <div className="sr-only">
+        <table>
+          <caption>
+            Bikes in use per hour, {first}:00 to {last}:00, {dateLabel}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Hour</th>
+              <th scope="col">Bikes in use</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.hour}>
+                <td>{twoDigits(p.hour)}:00</td>
+                <td>{p.bikes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   )
 }

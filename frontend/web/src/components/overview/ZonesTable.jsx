@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import Card from '../Card.jsx'
+import ScrollRegion from '../ScrollRegion.jsx'
 import { percent } from '../../utils/format.js'
 import './ZonesTable.css'
 
@@ -16,7 +17,7 @@ export default function ZonesTable({ zones, zoneStats }) {
         </Link>
       }
     >
-      <div className="table-scroll">
+      <ScrollRegion label="Zones table">
         <table className="data-table zones-table">
           <caption className="sr-only">Bikes per zone and state</caption>
           <thead>
@@ -58,7 +59,7 @@ export default function ZonesTable({ zones, zoneStats }) {
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       {zoneStats.length === 0 && <p className="table-empty">No zones match the filter.</p>}
     </Card>
   )
