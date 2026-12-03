@@ -83,7 +83,7 @@ export async function requestTransition(bikeId, { event, actorRole, actorId, rea
 }
 
 /**
- * MOCK ONLY: count a maintenance ticket opened by the alerts mock, so the bike list shows it.
+ * MOCK ONLY: count a ticket opened by the maintenance mock, so the bike list shows it.
  * The real API counts open tickets itself, so this does nothing when bikes use the API.
  */
 export function addMockOpenTicket(bikeId) {

@@ -34,7 +34,8 @@ página  →  src/services/*Service.js  →  dados falsos (src/data/mock/)
 - O campo `details` dos alertas aparece como título da linha, por isso deve ser curto (ex.: `Low battery (12%)`): a confirmar com o backend.
 - Para mudar, copiar `.env.example` para `.env`:
   - `VITE_USE_MOCKS=false`: todas as áreas usam a API.
-  - `VITE_REAL_API=bikes`: só essas áreas usam a API, o resto continua com dados falsos.
+  - `VITE_REAL_API=bikes`: só essas áreas usam a API, o resto continua com dados falsos. Áreas
+    (separadas por vírgulas): `overview`, `alerts`, `bikes`, `maintenance`.
 - Em desenvolvimento, o Vite reencaminha `/api/...` para `API_PROXY_TARGET` (por omissão
   `http://localhost:8081`, o Fleet Management; mais tarde a API Gateway). O browser fala sempre com a
   mesma origem, por isso não há problemas de CORS.
@@ -46,8 +47,9 @@ página  →  src/services/*Service.js  →  dados falsos (src/data/mock/)
    não é publicada no host, por isso o proxy do Vite não lhe chega.
 3. Em `frontend/web/.env`: `VITE_REAL_API=bikes`, e depois `npm run dev`.
 
-Enquanto o `GET /bikes` não existir, a lista mostra o erro "Could not load the data."; o detalhe
-(`/bikes/MB-2026-001`), o histórico e as transições já funcionam com o serviço real.
+Enquanto o `GET /bikes` não existir, a lista mostra o erro "Could not load the data.". O detalhe
+(`/bikes/MB-2026-001`), o histórico e as transições devem funcionar com o serviço real, mas ainda não
+foram testados com o Fleet Management a correr.
 
 ### Endpoints que o frontend espera (a confirmar com o backend)
 
@@ -59,8 +61,8 @@ Enquanto o `GET /bikes` não existir, a lista mostra o erro "Could not load the 
 | Overview | `GET /zones`, `GET /zones/stats` | Zonas (código + nome) e bicicletas por zona e estado | Tabela `zones` |
 | Overview | `GET /alerts?status=open` | Alertas abertos (`FleetAlertEvent` + `handling`) | Tabela `alerts`; `handling` derivado de `acknowledged_at` e de `maintenance_tickets.alert_id` |
 | Overview | `POST /alerts/{alertId}/acknowledge` | Marcar um alerta como visto (fica no histórico) | `alerts.acknowledged_at` |
-| Overview | `POST /maintenance-tickets` | Criar ticket a partir de um alerta (`alertId`, `bikeId`, `reason`) | Faz internamente a transição `SEND_TO_MAINTENANCE`, para o histórico e o evento no Kafka ficarem certos |
-| Bikes | `GET /bikes` | Lista com estado, bateria, zona e tickets abertos | Vista `v_bike_overview` (**ainda não existe**) |
+| Overview, Bikes | `POST /maintenance-tickets` | Criar ticket (`alertId`, `bikeId`, `reason`): a partir de um alerta no Overview, ou com "Send to maintenance" na página Bikes (`alertId` a `null`) | Faz internamente a transição `SEND_TO_MAINTENANCE`, para o histórico e o evento no Kafka ficarem certos |
+| Bikes | `GET /bikes` | Lista com `bikeId`, `state`, `stateChangedAt`, `batteryLevel`, `zoneCode`, `zoneName`, `openTickets` (pesquisa e filtros feitos no browser) | Vista `v_bike_overview` (**ainda não existe**) |
 | Bikes | `GET /bikes/{id}/state?role=` | Estado atual e eventos permitidos para o papel | ✅ Já existe (Fleet Management, PR #4) |
 | Bikes | `POST /bikes/{id}/transitions` | Pedir uma mudança de estado | ✅ Já existe (PR #4) |
 | Bikes | `GET /bikes/{id}/transitions` | Histórico de estados | ✅ Já existe (PR #4) |
