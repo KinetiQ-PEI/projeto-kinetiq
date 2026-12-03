@@ -35,7 +35,7 @@ página  →  src/services/*Service.js  →  dados falsos (src/data/mock/)
 - Para mudar, copiar `.env.example` para `.env`:
   - `VITE_USE_MOCKS=false`: todas as áreas usam a API.
   - `VITE_REAL_API=bikes`: só essas áreas usam a API, o resto continua com dados falsos. Áreas
-    (separadas por vírgulas): `overview`, `alerts`, `bikes`, `maintenance`.
+    (separadas por vírgulas): `overview`, `alerts`, `bikes`, `maintenance`, `users`, `reports`.
 - Em desenvolvimento, o Vite reencaminha `/api/...` para `API_PROXY_TARGET` (por omissão
   `http://localhost:8081`, o Fleet Management; mais tarde a API Gateway). O browser fala sempre com a
   mesma origem, por isso não há problemas de CORS.
@@ -66,6 +66,10 @@ foram testados com o Fleet Management a correr.
 | Bikes | `GET /bikes/{id}/state?role=` | Estado atual e eventos permitidos para o papel | ✅ Já existe (Fleet Management, PR #4) |
 | Bikes | `POST /bikes/{id}/transitions` | Pedir uma mudança de estado | ✅ Já existe (PR #4) |
 | Bikes | `GET /bikes/{id}/transitions` | Histórico de estados | ✅ Já existe (PR #4) |
+| Live map | `GET /bikes`, `GET /zones` | Os mesmos da página Bikes, mais `latitude`/`longitude`; as zonas com a geometria (`bounds` no mock) | Vista `v_bike_overview` (já tem a posição); tabela `zones` |
+| Maintenance | `GET /maintenance-tickets` | Todos os tickets (`code`, `bikeId`, `source`, `severity`, `title`, `status`, `assignedTo`...) | Tabela `maintenance_tickets`. **A confirmar:** `source` ainda não está no `docs/data-model.md`, e o nome do técnico vem do Keycloak |
+| Users & modules | `GET /users`, `GET /modules` | Utilizadores (papel, departamento, estado) e módulos da frota (ligado, quem os vê) | Keycloak + a definir |
+| Reports | `GET /reports/monthly` | KPIs do mês, viagens por dia e hora, CO₂ por departamento, padrões ML | A definir (InfluxDB, `trips.co2_saved_g`, módulo ML) |
 
 Erros: 403 (o papel não pode fazer a transição) e 409 (a bicicleta mudou de estado entretanto) são
 mostrados ao utilizador com uma mensagem clara.
@@ -84,9 +88,13 @@ src/
 ├── main.jsx, App.jsx     arranque e rotas (uma por mockup)
 ├── layouts/              barra de topo e navegação
 ├── pages/                uma página por rota
-├── components/           componentes reutilizáveis (Card, StatCard, StateBadge, ConfirmDialog...)
+├── components/           componentes reutilizáveis (Card, StatCard, StateBadge, ConfirmDialog,
+│                         DraftNotice, UnavailableAction, ScrollRegion...)
 │   ├── overview/         secções do Overview
-│   └── bikes/            lista, filtros, detalhe, histórico e ações das bicicletas
+│   ├── bikes/            lista, filtros, detalhe, histórico e ações das bicicletas
+│   ├── maintenance/      cartão de ticket
+│   ├── liveMap/          desenho esquemático do mapa e legenda
+│   └── reports/          heatmap de utilização
 ├── services/             origem dos dados (mocks ou API) e proxy por área
 ├── hooks/                useAsync (loading / erro / recarregar)
 ├── data/                 constantes (estados, eventos, papéis, menu) e mock/ (dados falsos)
@@ -96,14 +104,19 @@ src/
 
 ## Estado das páginas
 
+As páginas **Draft** já se podem navegar, mas usam só dados falsos, são só de leitura e mostram o aviso
+"Draft · sample data" (`DraftNotice`). Os botões que ainda não fazem nada aparecem desativados com
+"Not available yet" (`UnavailableAction`). Os mocks usam os mesmos IDs em todas as páginas (bicicletas
+`MB-2026-xxx`, zonas, técnicos `tech-01`/`tech-02`), e cada ID de bicicleta abre `/bikes/<id>`.
+
 | Rota | Página | Estado |
 |---|---|---|
 | `/` | Overview | ✅ Igual à mockup, com dados falsos |
-| `/live-map` | Live map | Por fazer (já recebe `?bike=`) |
+| `/live-map` | Live map | 📝 Draft. Desenho esquemático (sem biblioteca de mapas, ainda por escolher) + lista alternativa (RNF06); filtro de zona (`?zone=`); `?bike=<id>` destaca a bicicleta |
 | `/bikes`, `/bikes/:bikeId` | Bikes | ✅ Lista com pesquisa e filtros no URL; detalhe com estado, histórico e transições permitidas pelo papel (com confirmação) |
-| `/maintenance` | Maintenance | Por fazer |
-| `/reports` | Reports | Por fazer. **Deve mostrar o CO₂ poupado** (RF13, RF18), que saiu do Overview |
-| `/users-modules` | Users & modules | Por fazer |
+| `/maintenance` | Maintenance | 📝 Draft. Fila de tickets Open / Claimed / Resolved com filtro por origem. Falta: claim, assign, resolve e o detalhe do ticket |
+| `/reports` | Reports | 📝 Draft. KPIs do mês, incluindo o **CO₂ poupado pela frota** (RF13, RF18, o mesmo valor e mês do mock do Overview), heatmap, CO₂ por departamento, padrões ML. Falta: filtros de período/hub/departamento e exportações |
+| `/users-modules` | Users & modules | 📝 Draft. Utilizadores com papel e filtro por papel; módulos ligados/desligados. Falta: convidar, editar e ligar/desligar módulos |
 
 ## Acessibilidade
 
