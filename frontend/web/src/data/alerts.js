@@ -4,7 +4,7 @@ export const ALERT_TYPE_LABELS = {
   UNAUTHORIZED_ZONE: 'Unauthorized zone',
   MAINTENANCE_REQUIRED: 'Maintenance required',
   CONNECTION_LOST: 'Connection lost',
-  // TODO (to confirm): not in alert-schema.json yet. Needed for RF12 (ML anomaly detection).
+  // Anomaly detected by the ML module (RF12).
   ML_ANOMALY: 'ML anomaly',
 }
 

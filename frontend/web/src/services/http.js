@@ -1,5 +1,13 @@
 import { API_BASE_URL, MOCK_LATENCY_MS } from './config.js'
 
+/** Error from the API Gateway, with the HTTP status (e.g. 403, 409). */
+export class ApiError extends Error {
+  constructor(method, path, status) {
+    super(`${method} ${path} failed with ${status}`)
+    this.status = status
+  }
+}
+
 async function request(method, path, body) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
@@ -7,7 +15,7 @@ async function request(method, path, body) {
     body: body && JSON.stringify(body),
   })
   if (!response.ok) {
-    throw new Error(`${method} ${path} failed with ${response.status}`)
+    throw new ApiError(method, path, response.status)
   }
   return response.status === 204 ? null : response.json()
 }

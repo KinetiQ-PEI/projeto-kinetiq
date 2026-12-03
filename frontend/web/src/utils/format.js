@@ -34,3 +34,14 @@ export function signed(n) {
   if (n < 0) return `−${Math.abs(n)}`
   return '0'
 }
+
+/** ISO date -> "15 Oct 2026, 14:32" (fixed English format, like the rest of the UI). */
+export function formatDateTime(iso) {
+  return new Date(iso).toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}

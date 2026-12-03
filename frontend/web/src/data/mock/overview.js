@@ -16,11 +16,12 @@ export const fleet = {
   },
 }
 
+// Zones: `zoneId` is the zone code from the zones table (docs/data-model.md).
 export const zones = [
-  { zoneId: 'north-campus', name: 'North Campus' },
-  { zoneId: 'library-hub', name: 'Library Hub' },
-  { zoneId: 'station-hub', name: 'Station Hub' },
-  { zoneId: 'sports-hall', name: 'Sports Hall' },
+  { zoneId: 'NORTH_CAMPUS', name: 'North Campus' },
+  { zoneId: 'LIBRARY_HUB', name: 'Library Hub' },
+  { zoneId: 'STATION_HUB', name: 'Station Hub' },
+  { zoneId: 'SPORTS_HALL', name: 'Sports Hall' },
 ]
 
 export const shifts = ['All day', 'Morning', 'Afternoon']
@@ -57,7 +58,7 @@ export const hourlyUsage = {
 }
 
 // Open alerts, shaped like FleetAlertEvent (docs/schemas/alert-schema.json).
-// `details` is shown as the row title, so it should be short (to confirm with the backend).
+// `details` is shown as the row title, so it is short. `zoneId` is the zone code (e.g. LIBRARY_HUB).
 // `title` is what the UI shows; in the schema this text lives in `details`.
 export const openAlerts = [
   {
@@ -65,9 +66,9 @@ export const openAlerts = [
     alertId: '6f1c2a9e-0b1d-4c55-9a51-2d0f3b7e8a01',
     bikeId: 'MB-2026-042',
     timestamp: now - 2 * MINUTE,
-    alertType: 'ML_ANOMALY', // TODO (to confirm): not in the schema enum
+    alertType: 'ML_ANOMALY',
     severity: 'CRITICAL',
-    zoneId: 'library-hub',
+    zoneId: 'LIBRARY_HUB',
     details: 'Abnormal battery drain (3×)',
   },
   {
@@ -77,7 +78,7 @@ export const openAlerts = [
     timestamp: now - 9 * MINUTE,
     alertType: 'UNAUTHORIZED_ZONE',
     severity: 'WARNING',
-    zoneId: 'north-campus',
+    zoneId: 'NORTH_CAMPUS',
     details: 'Out of perimeter',
   },
   {
@@ -87,7 +88,7 @@ export const openAlerts = [
     timestamp: now - 6 * MINUTE,
     alertType: 'LOW_BATTERY',
     severity: 'WARNING',
-    zoneId: 'station-hub', // schema says zoneId is only for UNAUTHORIZED_ZONE; kept to show the zone in the UI
+    zoneId: 'STATION_HUB',
     details: 'Low battery (12%)',
   },
   {
@@ -97,15 +98,15 @@ export const openAlerts = [
     timestamp: now - 14 * MINUTE,
     alertType: 'CONNECTION_LOST',
     severity: 'INFO',
-    zoneId: 'sports-hall',
+    zoneId: 'SPORTS_HALL',
     details: 'Signal lost (4 min)',
   },
 ]
 
 // Bikes per zone and state. Availability % is computed in the UI.
 export const zoneStats = [
-  { zoneId: 'north-campus', AVAILABLE: 24, IN_USE: 9, IN_MAINTENANCE: 3 },
-  { zoneId: 'library-hub', AVAILABLE: 18, IN_USE: 11, IN_MAINTENANCE: 4 },
-  { zoneId: 'station-hub', AVAILABLE: 15, IN_USE: 8, IN_MAINTENANCE: 5 },
-  { zoneId: 'sports-hall', AVAILABLE: 11, IN_USE: 3, IN_MAINTENANCE: 2 },
+  { zoneId: 'NORTH_CAMPUS', AVAILABLE: 24, IN_USE: 9, IN_MAINTENANCE: 3 },
+  { zoneId: 'LIBRARY_HUB', AVAILABLE: 18, IN_USE: 11, IN_MAINTENANCE: 4 },
+  { zoneId: 'STATION_HUB', AVAILABLE: 15, IN_USE: 8, IN_MAINTENANCE: 5 },
+  { zoneId: 'SPORTS_HALL', AVAILABLE: 11, IN_USE: 3, IN_MAINTENANCE: 2 },
 ]

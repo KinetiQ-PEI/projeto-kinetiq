@@ -1,4 +1,5 @@
-// Bike operational states (RF06). Keys match `status` in docs/schemas/telemetry-schema.json.
+// Bike operational states (RF06). The official state is the one from the Fleet Management state machine
+// (topic fleet.events.status, docs/schemas/bike-state-changed-schema.json), not the status the device sends.
 // Colours come from the mockups ("Fleet by state").
 export const BIKE_STATUS = {
   AVAILABLE: { label: 'Available', color: '#22a05a' },

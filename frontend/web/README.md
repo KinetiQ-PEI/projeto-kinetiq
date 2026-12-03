@@ -25,31 +25,57 @@ npm run dev        # http://localhost:5173
 Enquanto o backend não existe, todas as páginas usam dados falsos. A troca faz-se num só sítio:
 
 ```
-página  →  src/services/*Service.js  →  dados falsos (src/data/mock/)   se VITE_USE_MOCKS=true
-                                     →  API Gateway (fetch)              se VITE_USE_MOCKS=false
+página  →  src/services/*Service.js  →  dados falsos (src/data/mock/)
+                                     →  API real (fetch para /api/...)
 ```
 
 - As páginas **nunca** importam `src/data/mock/` diretamente: pedem sempre os dados a `src/services/`.
 - Os dados falsos seguem os esquemas de `docs/schemas/` (ex.: os alertas têm a forma do `FleetAlertEvent`).
 - O campo `details` dos alertas aparece como título da linha, por isso deve ser curto (ex.: `Low battery (12%)`): a confirmar com o backend.
-- Para mudar, copiar `.env.example` para `.env` e alterar `VITE_USE_MOCKS` / `VITE_API_BASE_URL`.
+- Para mudar, copiar `.env.example` para `.env`:
+  - `VITE_USE_MOCKS=false`: todas as áreas usam a API.
+  - `VITE_REAL_API=bikes`: só essas áreas usam a API, o resto continua com dados falsos. Áreas
+    (separadas por vírgulas): `overview`, `alerts`, `bikes`, `maintenance`.
+- Em desenvolvimento, o Vite reencaminha `/api/...` para `API_PROXY_TARGET` (por omissão
+  `http://localhost:8081`, o Fleet Management; mais tarde a API Gateway). O browser fala sempre com a
+  mesma origem, por isso não há problemas de CORS.
+
+### Testar a página Bikes com o backend real
+
+1. Na raiz: `docker compose up -d` (Postgres e Kafka).
+2. Em `backend/fleet-management`: `mvn spring-boot:run` (fica em `localhost:8081`). Em Docker a porta 8081
+   não é publicada no host, por isso o proxy do Vite não lhe chega.
+3. Em `frontend/web/.env`: `VITE_REAL_API=bikes`, e depois `npm run dev`.
+
+Enquanto o `GET /bikes` não existir, a lista mostra o erro "Could not load the data.". O detalhe
+(`/bikes/MB-2026-001`), o histórico e as transições devem funcionar com o serviço real, mas ainda não
+foram testados com o Fleet Management a correr.
 
 ### Endpoints que o frontend espera (a confirmar com o backend)
 
-| Página | Endpoint | Dados |
-|---|---|---|
-| Overview | `GET /fleet/summary` | Nome da frota, bicicletas registadas, contagem por estado |
-| Overview | `GET /fleet/kpis` | Viagens ativas, duração média, CO₂ |
-| Overview | `GET /fleet/usage/hourly` | Bicicletas em uso por hora |
-| Overview | `GET /alerts?status=open` | Alertas abertos (`FleetAlertEvent`) |
-| Overview | `GET /zones`, `GET /zones/stats` | Zonas e bicicletas por zona e estado |
-| Overview | `POST /alerts/{alertId}/acknowledge` | Marcar um alerta como visto (fica no histórico) |
-| Overview | `POST /maintenance-tickets` | Criar ticket a partir de um alerta (`alertId`, `bikeId`, `reason`); a bicicleta passa a `IN_MAINTENANCE` |
+| Página | Endpoint | Dados | Origem no backend |
+|---|---|---|---|
+| Overview | `GET /fleet/summary` | Nome da frota, bicicletas registadas, contagem por estado | Vista `v_fleet_state_counts` |
+| Overview | `GET /fleet/kpis` | Viagens ativas, duração média | A definir |
+| Overview | `GET /fleet/usage/hourly` | Bicicletas em uso por hora | InfluxDB (`bike_telemetry_hourly`) |
+| Overview | `GET /zones`, `GET /zones/stats` | Zonas (código + nome) e bicicletas por zona e estado | Tabela `zones` |
+| Overview | `GET /alerts?status=open` | Alertas abertos (`FleetAlertEvent` + `handling`) | Tabela `alerts`; `handling` derivado de `acknowledged_at` e de `maintenance_tickets.alert_id` |
+| Overview | `POST /alerts/{alertId}/acknowledge` | Marcar um alerta como visto (fica no histórico) | `alerts.acknowledged_at` |
+| Overview, Bikes | `POST /maintenance-tickets` | Criar ticket (`alertId`, `bikeId`, `reason`): a partir de um alerta no Overview, ou com "Send to maintenance" na página Bikes (`alertId` a `null`) | Faz internamente a transição `SEND_TO_MAINTENANCE`, para o histórico e o evento no Kafka ficarem certos |
+| Bikes | `GET /bikes` | Lista com `bikeId`, `state`, `stateChangedAt`, `batteryLevel`, `zoneCode`, `zoneName`, `openTickets` (pesquisa e filtros feitos no browser) | Vista `v_bike_overview` (**ainda não existe**) |
+| Bikes | `GET /bikes/{id}/state?role=` | Estado atual e eventos permitidos para o papel | ✅ Já existe (Fleet Management, PR #4) |
+| Bikes | `POST /bikes/{id}/transitions` | Pedir uma mudança de estado | ✅ Já existe (PR #4) |
+| Bikes | `GET /bikes/{id}/transitions` | Histórico de estados | ✅ Já existe (PR #4) |
+
+Erros: 403 (o papel não pode fazer a transição) e 409 (a bicicleta mudou de estado entretanto) são
+mostrados ao utilizador com uma mensagem clara.
 
 ### Papéis
 
 O utilizador está simulado em `src/services/session.js` (Fleet Operator) até o Keycloak estar ligado.
-O que cada papel pode fazer está em `src/data/permissions.js` (RNF08, a confirmar).
+O que cada papel pode fazer está em `src/data/permissions.js` (RNF08, a confirmar). Na página Bikes, os
+botões de transição vêm do `allowedEvents` que a API devolve para o papel, por isso nunca aparece uma
+ação que a máquina de estados recuse.
 
 ## Estrutura
 
@@ -58,13 +84,14 @@ src/
 ├── main.jsx, App.jsx     arranque e rotas (uma por mockup)
 ├── layouts/              barra de topo e navegação
 ├── pages/                uma página por rota
-├── components/           componentes reutilizáveis (Card, StatCard, SeverityBadge...)
-│   └── overview/         secções do Overview
-├── services/             origem dos dados (mocks ou API)
+├── components/           componentes reutilizáveis (Card, StatCard, StateBadge, ConfirmDialog...)
+│   ├── overview/         secções do Overview
+│   └── bikes/            lista, filtros, detalhe, histórico e ações das bicicletas
+├── services/             origem dos dados (mocks ou API) e proxy por área
 ├── hooks/                useAsync (loading / erro / recarregar)
-├── data/                 constantes (estados, alertas, menu) e mock/ (dados falsos)
-├── utils/                formatação (percentagens, "há X min")
-└── styles/               tokens (cores, fontes) e estilos globais
+├── data/                 constantes (estados, eventos, papéis, menu) e mock/ (dados falsos)
+├── utils/                formatação e mensagens de erro
+└── styles/               tokens, estilos globais, tabelas e campos de formulário
 ```
 
 ## Estado das páginas
@@ -73,7 +100,7 @@ src/
 |---|---|---|
 | `/` | Overview | ✅ Igual à mockup, com dados falsos |
 | `/live-map` | Live map | Por fazer (já recebe `?bike=`) |
-| `/bikes`, `/bikes/:bikeId` | Bikes | Por fazer (já recebe o filtro `?state=` e o ID) |
+| `/bikes`, `/bikes/:bikeId` | Bikes | ✅ Lista com pesquisa e filtros no URL; detalhe com estado, histórico e transições permitidas pelo papel (com confirmação) |
 | `/maintenance` | Maintenance | Por fazer |
 | `/reports` | Reports | Por fazer. **Deve mostrar o CO₂ poupado** (RF13, RF18), que saiu do Overview |
 | `/users-modules` | Users & modules | Por fazer |

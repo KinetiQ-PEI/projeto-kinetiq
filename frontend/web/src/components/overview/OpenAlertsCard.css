@@ -182,3 +182,22 @@
 .alert-row.is-expanded .alert-row__title-text {
   white-space: normal;
 }
+
+/* Result of an action (success or error), announced to screen readers. */
+.open-alerts__feedback {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.open-alerts__feedback.is-success {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.open-alerts__feedback.is-error {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}

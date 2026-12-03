@@ -4,9 +4,11 @@
 //
 // TODO (to confirm with the backend team): the endpoint paths below are a proposal.
 
-import { USE_MOCKS } from './config.js'
+import { usesMocks } from './config.js'
 import { fromMock, getJson } from './http.js'
 import * as mock from '../data/mock/overview.js'
+
+const USE_MOCKS = usesMocks('overview')
 
 /** Fleet name, registered bikes and counts per state (RF06). */
 export function getFleetSummary() {
