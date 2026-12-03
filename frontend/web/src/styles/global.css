@@ -158,3 +158,11 @@ a:focus-visible,
   background: var(--color-danger);
   color: #ffffff;
 }
+
+/* Bike ID (MB-2026-042), as a link or plain text. */
+.bike-id {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
