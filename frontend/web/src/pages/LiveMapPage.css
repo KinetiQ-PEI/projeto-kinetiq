@@ -1,0 +1,47 @@
+/* Map alone, or map + located bike side by side (stacked on narrow screens). */
+.live-map__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.live-map__row.has-located {
+  grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr);
+}
+
+@media (max-width: 1000px) {
+  .live-map__row.has-located {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.live-map__located-id {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 16px;
+}
+
+.live-map__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.live-map__facts dt {
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.live-map__facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

@@ -30,7 +30,7 @@ const stateResponse = (bike, role) => ({
   allowedEvents: mockAllowedEvents(bike.state, role),
 })
 
-/** Every bike with state, battery, zone and open tickets. */
+/** Every bike with state, battery, position (latitude/longitude), zone and open tickets. */
 export function listBikes() {
   return USE_MOCKS ? fromMock(store.bikes) : getJson('/bikes')
 }

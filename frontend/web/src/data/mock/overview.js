@@ -16,12 +16,14 @@ export const fleet = {
   },
 }
 
-// Zones: `zoneId` is the zone code from the zones table (docs/data-model.md).
+// Zones: `zoneId` is the zone code from the zones table (docs/data-model.md). `bounds` is the zone's
+// rectangle from the sample zones in the SQL migration (the API would send the polygon), for the Live map.
+const bounds = (south, west, north, east) => ({ south, west, north, east })
 export const zones = [
-  { zoneId: 'NORTH_CAMPUS', name: 'North Campus' },
-  { zoneId: 'LIBRARY_HUB', name: 'Library Hub' },
-  { zoneId: 'STATION_HUB', name: 'Station Hub' },
-  { zoneId: 'SPORTS_HALL', name: 'Sports Hall' },
+  { zoneId: 'NORTH_CAMPUS', name: 'North Campus', bounds: bounds(40.6405, -8.6643, 40.6485, -8.6538) },
+  { zoneId: 'LIBRARY_HUB', name: 'Library Hub', bounds: bounds(40.6405, -8.6538, 40.6485, -8.6433) },
+  { zoneId: 'STATION_HUB', name: 'Station Hub', bounds: bounds(40.6325, -8.6538, 40.6405, -8.6433) },
+  { zoneId: 'SPORTS_HALL', name: 'Sports Hall', bounds: bounds(40.6325, -8.6643, 40.6405, -8.6538) },
 ]
 
 export const shifts = ['All day', 'Morning', 'Afternoon']
