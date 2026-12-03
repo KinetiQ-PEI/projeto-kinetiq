@@ -1,0 +1,72 @@
+.users-modules__count,
+.users-modules__note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+.users-table {
+  min-width: 640px;
+}
+
+.users-table__name,
+.users-table__email {
+  display: block;
+}
+
+.users-table__email {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-text-subtle);
+}
+
+/* "Invite pending" is text; the colour only adds emphasis. */
+.users-table__pending {
+  color: var(--color-warning-text);
+  font-weight: 600;
+}
+
+.users-modules__modules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.module-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px 20px;
+}
+
+.module-item__name {
+  font-size: 17px;
+}
+
+.module-item__description {
+  flex: 1;
+  margin: 0;
+  color: var(--color-text-strong);
+  font-size: 14px;
+}
+
+.module-item__state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.module-item__audience {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+.module-item__state.is-on svg {
+  color: var(--color-success-text);
+}
