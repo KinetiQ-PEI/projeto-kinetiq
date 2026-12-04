@@ -1,17 +1,21 @@
 // Fake data for the Bikes page, shaped like the v_bike_overview view (docs/data-model.md)
-// and the Fleet Management API (PR #4). Bike IDs and zones match the Overview mocks.
+// and the Fleet Management API (PR #4). Bike IDs and zones match the Overview mocks; positions are used
+// by the Live map.
 import { zones } from './overview.js'
 
 const DAY = 24 * 60 * 60 * 1000
 const daysAgo = (n) => new Date(Date.now() - n * DAY).toISOString()
 const zoneName = Object.fromEntries(zones.map((z) => [z.zoneId, z.name]))
 
-function bike(bikeId, state, changedDaysAgo, batteryLevel, zoneCode, openTickets = 0) {
+// position: [latitude, longitude] inside the zone (see the zone bounds in overview.js); null if unknown.
+function bike(bikeId, state, changedDaysAgo, batteryLevel, zoneCode, position, openTickets = 0) {
   return {
     bikeId,
     state,
     stateChangedAt: daysAgo(changedDaysAgo),
     batteryLevel,
+    latitude: position?.[0] ?? null,
+    longitude: position?.[1] ?? null,
     zoneCode,
     zoneName: zoneName[zoneCode] ?? null,
     openTickets,
@@ -19,15 +23,15 @@ function bike(bikeId, state, changedDaysAgo, batteryLevel, zoneCode, openTickets
 }
 
 export const bikes = [
-  bike('MB-2026-004', 'RETIRED', 272, null, null),
-  bike('MB-2026-017', 'AVAILABLE', 1, 12, 'STATION_HUB'),
-  bike('MB-2026-023', 'IN_USE', 0.02, 64, 'NORTH_CAMPUS'),
-  bike('MB-2026-042', 'IN_USE', 0.01, 38, 'LIBRARY_HUB'),
-  bike('MB-2026-055', 'IN_MAINTENANCE', 12, 81, 'STATION_HUB', 1),
-  bike('MB-2026-061', 'IN_MAINTENANCE', 45, 0, 'SPORTS_HALL', 1),
-  bike('MB-2026-074', 'AVAILABLE', 3, 92, 'LIBRARY_HUB'),
-  bike('MB-2026-088', 'IN_USE', 0.03, 57, 'NORTH_CAMPUS'),
-  bike('MB-2026-103', 'AVAILABLE', 2, 71, 'SPORTS_HALL'),
+  bike('MB-2026-004', 'RETIRED', 272, null, null, null),
+  bike('MB-2026-017', 'AVAILABLE', 1, 12, 'STATION_HUB', [40.6362, -8.6481]),
+  bike('MB-2026-023', 'IN_USE', 0.02, 64, 'NORTH_CAMPUS', [40.6451, -8.6598]),
+  bike('MB-2026-042', 'IN_USE', 0.01, 38, 'LIBRARY_HUB', [40.6436, -8.6497]),
+  bike('MB-2026-055', 'IN_MAINTENANCE', 12, 81, 'STATION_HUB', [40.6348, -8.6459], 1),
+  bike('MB-2026-061', 'IN_MAINTENANCE', 45, 0, 'SPORTS_HALL', [40.6371, -8.6612], 1),
+  bike('MB-2026-074', 'AVAILABLE', 3, 92, 'LIBRARY_HUB', [40.6463, -8.6462]),
+  bike('MB-2026-088', 'IN_USE', 0.03, 57, 'NORTH_CAMPUS', [40.6457, -8.6622]),
+  bike('MB-2026-103', 'AVAILABLE', 2, 71, 'SPORTS_HALL', [40.6343, -8.6571]),
 ]
 
 function step(bikeId, fromState, toState, event, actorRole, actorId, reason, changedDaysAgo) {

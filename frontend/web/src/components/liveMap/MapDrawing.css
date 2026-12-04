@@ -1,0 +1,132 @@
+/* Wide drawing on desktop, square on phones. Everything inside is placed in % of this box. */
+.map-drawing {
+  position: relative;
+  aspect-ratio: 25 / 16;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+@media (max-width: 600px) {
+  .map-drawing {
+    aspect-ratio: 1;
+  }
+}
+
+.map-drawing svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.map-drawing__ground {
+  fill: #eef1f6;
+}
+
+.map-drawing__road {
+  fill: none;
+  stroke: #ffffff;
+}
+
+.map-drawing__zone {
+  position: absolute;
+  border: 2px dashed var(--color-icon-muted);
+  border-radius: 6px;
+  background: rgba(37, 99, 235, 0.04);
+}
+
+.map-drawing__zone-name {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-strong);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The point of the marker is its centre. */
+.map-drawing__bike {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transform: translate(-7px, -50%);
+}
+
+.map-drawing__bike.is-selected {
+  z-index: 1;
+  transform: translate(-16px, -50%);
+}
+
+/* Ring around the located bike (and in the legend). */
+.map-drawing__ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--color-text);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.map-drawing__ring--legend {
+  width: 16px;
+  height: 16px;
+  background: none;
+}
+
+.map-drawing__tag {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-text);
+  color: #ffffff;
+  font-size: 12px;
+}
+
+/* Marker shapes, also used in the legend. White edge + dark line keep them visible on the ground colour. */
+.map-marker {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  background: var(--marker-color, var(--color-icon-muted));
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 3px rgba(16, 24, 40, 0.55);
+}
+
+.map-marker--circle {
+  border-radius: 50%;
+}
+
+.map-marker--diamond {
+  transform: rotate(45deg) scale(0.85);
+  border-radius: 2px;
+}
+
+/* clip-path would cut the edge, so the triangle has none (blue on the ground colour is ≥ 3:1). */
+.map-marker--triangle {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  box-shadow: none;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--color-text-strong);
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
