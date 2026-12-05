@@ -4,6 +4,6 @@ package pt.ua.kinetiq.fleet.trips;
 public enum TripEndReason {
     /** O rider terminou a viagem (END_TRIP). */
     RIDER,
-    /** A bicicleta foi para manutenção a meio da viagem (SEND_TO_MAINTENANCE a partir de IN_USE). */
+    /** A viagem terminou com um ticket de manutenção por resolver (avaria reportada ou alerta a meio da viagem). */
     MAINTENANCE
 }

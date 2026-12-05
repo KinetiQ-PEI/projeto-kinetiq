@@ -12,6 +12,7 @@ import pt.ua.kinetiq.fleet.lifecycle.persistence.Bike;
 import pt.ua.kinetiq.fleet.lifecycle.persistence.BikeRepository;
 import pt.ua.kinetiq.fleet.lifecycle.persistence.BikeStateTransition;
 import pt.ua.kinetiq.fleet.lifecycle.persistence.BikeStateTransitionRepository;
+import pt.ua.kinetiq.fleet.maintenance.MaintenanceTicketRepository;
 import pt.ua.kinetiq.fleet.trips.TripEndReason;
 import pt.ua.kinetiq.fleet.trips.TripRecorder;
 
@@ -25,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,6 +51,7 @@ class BikeLifecycleServiceTest {
     private BikeStateTransitionRepository history;
     private ApplicationEventPublisher events;
     private TripRecorder trips;
+    private MaintenanceTicketRepository tickets;
     private BikeLifecycleService service;
 
     @BeforeEach
@@ -57,7 +60,8 @@ class BikeLifecycleServiceTest {
         history = mock(BikeStateTransitionRepository.class);
         events = mock(ApplicationEventPublisher.class);
         trips = mock(TripRecorder.class);
-        service = new BikeLifecycleService(bikes, history, new BikeLifecycleStateMachine(), events, trips,
+        tickets = mock(MaintenanceTicketRepository.class);
+        service = new BikeLifecycleService(bikes, history, new BikeLifecycleStateMachine(), events, trips, tickets,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -144,14 +148,35 @@ class BikeLifecycleServiceTest {
     }
 
     @Test
-    void maintenanceDuringATripClosesItWithMaintenanceReason() {
+    void bikeInUseCannotGoStraightToMaintenance() {
         Bike bike = new Bike(BIKE, NOW.minusSeconds(600));
         bike.changeState(IN_USE, NOW.minusSeconds(600));
         when(bikes.findById(BIKE)).thenReturn(Optional.of(bike));
 
-        service.applyEvent(BIKE, SEND_TO_MAINTENANCE, FLEET_OPERATOR, "op-1", "Brakes");
+        assertThatThrownBy(() -> service.applyEvent(BIKE, SEND_TO_MAINTENANCE, FLEET_OPERATOR, "op-1", "Brakes"))
+                .isInstanceOf(InvalidTransitionException.class);
+        verifyNoInteractions(trips);
+    }
 
+    @Test
+    void endTripWithAnOpenTicketSendsTheBikeToMaintenance() {
+        Bike bike = new Bike(BIKE, NOW.minusSeconds(600));
+        bike.changeState(IN_USE, NOW.minusSeconds(600));
+        when(bikes.findById(BIKE)).thenReturn(Optional.of(bike));
+        when(tickets.hasUnresolvedForBike(BIKE)).thenReturn(true);
+
+        Bike result = service.applyEvent(BIKE, END_TRIP, RIDER, "rider-7", "Breakdown: brakes");
+
+        assertThat(result.getState()).isEqualTo(IN_MAINTENANCE);
         verify(trips).close(BIKE, NOW, TripEndReason.MAINTENANCE);
+
+        // Duas linhas de histórico: IN_USE → AVAILABLE (rider) e AVAILABLE → IN_MAINTENANCE (sistema).
+        ArgumentCaptor<BikeStateTransition> rows = ArgumentCaptor.forClass(BikeStateTransition.class);
+        verify(history, times(2)).save(rows.capture());
+        assertThat(rows.getAllValues().get(0).getToState()).isEqualTo(AVAILABLE);
+        assertThat(rows.getAllValues().get(1).getToState()).isEqualTo(IN_MAINTENANCE);
+        assertThat(rows.getAllValues().get(1).getActorRole()).isEqualTo(SYSTEM);
+        verify(events, times(2)).publishEvent(any(Object.class));
     }
 
     @Test

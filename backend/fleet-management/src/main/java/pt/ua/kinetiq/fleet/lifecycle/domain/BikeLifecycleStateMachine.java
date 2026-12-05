@@ -31,12 +31,12 @@ import static pt.ua.kinetiq.fleet.lifecycle.domain.LifecycleEvent.START_TRIP;
  * <ul>
  *   <li>AVAILABLE + START_TRIP → IN_USE</li>
  *   <li>IN_USE + END_TRIP → AVAILABLE</li>
- *   <li>AVAILABLE ou IN_USE + SEND_TO_MAINTENANCE → IN_MAINTENANCE</li>
+ *   <li>AVAILABLE + SEND_TO_MAINTENANCE → IN_MAINTENANCE</li>
  *   <li>IN_MAINTENANCE + COMPLETE_REPAIR → AVAILABLE</li>
  *   <li>AVAILABLE ou IN_MAINTENANCE + RETIRE → RETIRED (final)</li>
  * </ul>
- * Uma bicicleta em uso não pode ser retirada diretamente: primeiro termina a viagem
- * ou vai para manutenção.
+ * Uma bicicleta em uso não pode ser retirada nem ir diretamente para manutenção: primeiro
+ * termina a viagem (KIQ-69).
  */
 public final class BikeLifecycleStateMachine {
 
@@ -46,7 +46,6 @@ public final class BikeLifecycleStateMachine {
             new Transition(IN_USE, END_TRIP, AVAILABLE, Set.of(RIDER, SYSTEM)),
             new Transition(AVAILABLE, SEND_TO_MAINTENANCE, IN_MAINTENANCE,
                     Set.of(SYSTEM, FLEET_OPERATOR, MAINTENANCE_TECHNICIAN)),
-            new Transition(IN_USE, SEND_TO_MAINTENANCE, IN_MAINTENANCE, Set.of(SYSTEM, FLEET_OPERATOR)),
             new Transition(IN_MAINTENANCE, COMPLETE_REPAIR, AVAILABLE, Set.of(MAINTENANCE_TECHNICIAN)),
             new Transition(AVAILABLE, RETIRE, RETIRED, Set.of(FLEET_OPERATOR)),
             new Transition(IN_MAINTENANCE, RETIRE, RETIRED, Set.of(FLEET_OPERATOR, MAINTENANCE_TECHNICIAN))

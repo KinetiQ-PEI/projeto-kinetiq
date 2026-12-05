@@ -41,7 +41,6 @@ class BikeLifecycleStateMachineTest {
             key(AVAILABLE, START_TRIP), new Expected(IN_USE, Set.of(RIDER, SYSTEM)),
             key(IN_USE, END_TRIP), new Expected(AVAILABLE, Set.of(RIDER, SYSTEM)),
             key(AVAILABLE, SEND_TO_MAINTENANCE), new Expected(IN_MAINTENANCE, Set.of(SYSTEM, FLEET_OPERATOR, MAINTENANCE_TECHNICIAN)),
-            key(IN_USE, SEND_TO_MAINTENANCE), new Expected(IN_MAINTENANCE, Set.of(SYSTEM, FLEET_OPERATOR)),
             key(IN_MAINTENANCE, COMPLETE_REPAIR), new Expected(AVAILABLE, Set.of(MAINTENANCE_TECHNICIAN)),
             key(AVAILABLE, RETIRE), new Expected(RETIRED, Set.of(FLEET_OPERATOR)),
             key(IN_MAINTENANCE, RETIRE), new Expected(RETIRED, Set.of(FLEET_OPERATOR, MAINTENANCE_TECHNICIAN))
@@ -90,6 +89,13 @@ class BikeLifecycleStateMachineTest {
         assertThatThrownBy(() -> fsm.next(RETIRED, event, SYSTEM))
                 .isInstanceOf(InvalidTransitionException.class)
                 .hasMessageContaining("final state");
+    }
+
+    @Test
+    void bikeInUseCannotGoStraightToMaintenance() {
+        // KIQ-69: a viagem termina primeiro (END_TRIP); a bicicleta vai para manutenção a seguir.
+        assertThatThrownBy(() -> fsm.next(IN_USE, SEND_TO_MAINTENANCE, SYSTEM))
+                .isInstanceOf(InvalidTransitionException.class);
     }
 
     @Test
