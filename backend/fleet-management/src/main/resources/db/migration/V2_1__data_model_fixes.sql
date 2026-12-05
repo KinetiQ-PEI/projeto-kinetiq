@@ -13,7 +13,7 @@ DROP FUNCTION fleet_events_forbid_update();
 CREATE FUNCTION fleet_events_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-    IF TG_OP = 'UPDATE' THEN
+    IF TG_OP IN ('UPDATE', 'TRUNCATE') THEN
         RAISE EXCEPTION 'fleet_events is append-only: events cannot be changed';
     END IF;
     IF coalesce(current_setting('kinetiq.allow_event_delete', true), '') <> 'on' THEN
@@ -26,6 +26,11 @@ $$;
 CREATE TRIGGER trg_fleet_events_append_only
     BEFORE UPDATE OR DELETE ON fleet_events
     FOR EACH ROW EXECUTE FUNCTION fleet_events_guard();
+
+-- O trigger por linha não apanha o TRUNCATE: bloqueado sempre, mesmo com a flag ligada.
+CREATE TRIGGER trg_fleet_events_no_truncate
+    BEFORE TRUNCATE ON fleet_events
+    FOR EACH STATEMENT EXECUTE FUNCTION fleet_events_guard();
 
 -- ---------------------------------------------------------------------------
 -- 2. Retenção da fleet_events (GDPR): os eventos de estado trazem o actorId (id Keycloak do rider).
@@ -84,7 +89,8 @@ LANGUAGE sql STABLE AS $$
       FROM zones
      WHERE ST_Covers(area, p)
      ORDER BY CASE kind WHEN 'RESTRICTED' THEN 0 WHEN 'HUB' THEN 1 ELSE 2 END,
-              ST_Area(area)
+              ST_Area(area),
+              zone_id
      LIMIT 1;
 $$;
 
