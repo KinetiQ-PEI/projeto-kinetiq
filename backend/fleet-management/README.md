@@ -12,7 +12,6 @@ stateDiagram-v2
     AVAILABLE --> IN_USE : START_TRIP
     IN_USE --> AVAILABLE : END_TRIP
     AVAILABLE --> IN_MAINTENANCE : SEND_TO_MAINTENANCE
-    IN_USE --> IN_MAINTENANCE : SEND_TO_MAINTENANCE
     IN_MAINTENANCE --> AVAILABLE : COMPLETE_REPAIR
     AVAILABLE --> RETIRED : RETIRE
     IN_MAINTENANCE --> RETIRED : RETIRE
@@ -28,7 +27,6 @@ Qualquer combinação que não esteja nesta tabela é recusada.
 | AVAILABLE | `START_TRIP` | IN_USE | Rider, sistema | O rider lê o QR code e desbloqueia a bicicleta |
 | IN_USE | `END_TRIP` | AVAILABLE | Rider, sistema | O rider estaciona num hub e termina a viagem |
 | AVAILABLE | `SEND_TO_MAINTENANCE` | IN_MAINTENANCE | Sistema, operador, técnico | O módulo de ML deteta uma anomalia e abre um ticket |
-| IN_USE | `SEND_TO_MAINTENANCE` | IN_MAINTENANCE | Sistema, operador | Alerta crítico (ex.: travões) durante a viagem |
 | IN_MAINTENANCE | `COMPLETE_REPAIR` | AVAILABLE | Técnico | Reparação feita, a bicicleta volta à frota |
 | AVAILABLE | `RETIRE` | RETIRED | Operador | Fim de vida |
 | IN_MAINTENANCE | `RETIRE` | RETIRED | Operador, técnico | Dano sem reparação possível |
@@ -40,7 +38,11 @@ O papel "sistema" (`SYSTEM`) é usado pelos serviços internos, como o módulo d
 - Uma bicicleta **em uso não pode ser retirada** diretamente. Primeiro a viagem termina ou a bicicleta vai para manutenção.
 - Uma bicicleta **em manutenção não pode iniciar uma viagem**.
 - Uma bicicleta entra sempre na frota como `AVAILABLE`.
-- Quando é aberto um ticket de manutenção, a bicicleta passa logo a `IN_MAINTENANCE`, sem esperar que um técnico o aceite. Assim sai de circulação o mais cedo possível. Esta foi a decisão tomada para resolver a dúvida que vinha do MS2.
+- Quando é aberto um ticket de manutenção, a bicicleta passa logo a `IN_MAINTENANCE`, sem esperar que um técnico o aceite. Assim sai de circulação o mais cedo possível.
+- Uma bicicleta **em uso nunca vai diretamente para manutenção**: a viagem termina primeiro. Se o ticket for aberto
+  a meio de uma viagem, a bicicleta continua em uso e, no `END_TRIP`, vai logo para `IN_MAINTENANCE` em vez de
+  `AVAILABLE` (na mesma transação, por isso nunca fica disponível). O rider que reporta uma avaria faz as duas
+  coisas de uma vez (`POST /bikes/{bikeId}/breakdown`). Ver "Tickets de manutenção" abaixo.
 
 ## Porque se pede um *evento* e não um *estado*
 
@@ -93,6 +95,30 @@ Respostas:
 
 Por agora, `actorRole` e `actorId` vêm no corpo do pedido. Quando o Keycloak e a API Gateway estiverem
 ligados, passam a ser lidos do token JWT.
+
+## Tickets de manutenção e alertas (KIQ-69)
+
+| Método | Caminho | Para quê |
+|---|---|---|
+| `GET` | `/alerts?status=open` | Alertas em aberto, com `handling`: `OPEN`, `ACKNOWLEDGED` ou `TICKET_OPEN` |
+| `POST` | `/alerts/{alertId}/acknowledge` | Marcar um alerta como visto |
+| `GET` | `/maintenance-tickets[?status=OPEN\|CLAIMED\|RESOLVED]` | Fila do técnico |
+| `POST` | `/maintenance-tickets` | Abrir ticket (`bikeId`, `alertId` opcional, `reason`, `actorRole`, `actorId`) |
+| `POST` | `/maintenance-tickets/{id}/claim` | O técnico aceita o ticket |
+| `POST` | `/maintenance-tickets/{id}/resolve` | O técnico resolve: `REPAIRED` (volta à frota) ou `RETIRED` |
+| `POST` | `/bikes/{bikeId}/breakdown` | O rider reporta uma avaria a meio da viagem |
+
+O que acontece à bicicleta:
+
+| Situação | Resultado |
+|---|---|
+| Ticket aberto com a bicicleta `AVAILABLE` | Passa logo a `IN_MAINTENANCE` |
+| Ticket aberto com a bicicleta `IN_USE` | Continua em uso; no `END_TRIP` vai para `IN_MAINTENANCE` (a viagem fecha com `end_reason = MAINTENANCE`) |
+| Avaria reportada pelo rider | Ticket + fim da viagem + `IN_MAINTENANCE`, numa só transação |
+| Ticket resolvido como `REPAIRED` | `COMPLETE_REPAIR` → `AVAILABLE`, se não houver outro ticket por resolver |
+| Ticket resolvido como `RETIRED` | `RETIRE` → `RETIRED` |
+
+Só técnicos aceitam e resolvem tickets, e só o técnico que aceitou o ticket o pode resolver.
 
 ## Evento no Kafka
 
