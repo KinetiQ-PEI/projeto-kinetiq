@@ -12,6 +12,8 @@ import pt.ua.kinetiq.fleet.lifecycle.persistence.Bike;
 import pt.ua.kinetiq.fleet.lifecycle.persistence.BikeRepository;
 import pt.ua.kinetiq.fleet.lifecycle.persistence.BikeStateTransition;
 import pt.ua.kinetiq.fleet.lifecycle.persistence.BikeStateTransitionRepository;
+import pt.ua.kinetiq.fleet.trips.TripEndReason;
+import pt.ua.kinetiq.fleet.trips.TripRecorder;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -23,14 +25,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static pt.ua.kinetiq.fleet.lifecycle.domain.ActorRole.FLEET_OPERATOR;
 import static pt.ua.kinetiq.fleet.lifecycle.domain.ActorRole.MAINTENANCE_TECHNICIAN;
 import static pt.ua.kinetiq.fleet.lifecycle.domain.ActorRole.RIDER;
 import static pt.ua.kinetiq.fleet.lifecycle.domain.ActorRole.SYSTEM;
 import static pt.ua.kinetiq.fleet.lifecycle.domain.BikeState.AVAILABLE;
 import static pt.ua.kinetiq.fleet.lifecycle.domain.BikeState.IN_MAINTENANCE;
+import static pt.ua.kinetiq.fleet.lifecycle.domain.BikeState.IN_USE;
 import static pt.ua.kinetiq.fleet.lifecycle.domain.LifecycleEvent.COMPLETE_REPAIR;
+import static pt.ua.kinetiq.fleet.lifecycle.domain.LifecycleEvent.END_TRIP;
 import static pt.ua.kinetiq.fleet.lifecycle.domain.LifecycleEvent.SEND_TO_MAINTENANCE;
 import static pt.ua.kinetiq.fleet.lifecycle.domain.LifecycleEvent.START_TRIP;
 
@@ -42,6 +48,7 @@ class BikeLifecycleServiceTest {
     private BikeRepository bikes;
     private BikeStateTransitionRepository history;
     private ApplicationEventPublisher events;
+    private TripRecorder trips;
     private BikeLifecycleService service;
 
     @BeforeEach
@@ -49,7 +56,8 @@ class BikeLifecycleServiceTest {
         bikes = mock(BikeRepository.class);
         history = mock(BikeStateTransitionRepository.class);
         events = mock(ApplicationEventPublisher.class);
-        service = new BikeLifecycleService(bikes, history, new BikeLifecycleStateMachine(), events,
+        trips = mock(TripRecorder.class);
+        service = new BikeLifecycleService(bikes, history, new BikeLifecycleStateMachine(), events, trips,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -113,6 +121,46 @@ class BikeLifecycleServiceTest {
 
         assertThatThrownBy(() -> service.applyEvent("MB-2026-999", START_TRIP, RIDER, "r1", null))
                 .isInstanceOf(BikeNotFoundException.class);
+    }
+
+    @Test
+    void startTripOpensATripForTheRider() {
+        when(bikes.findById(BIKE)).thenReturn(Optional.of(new Bike(BIKE, NOW)));
+
+        service.applyEvent(BIKE, START_TRIP, RIDER, "rider-7", null);
+
+        verify(trips).start(BIKE, "rider-7", NOW);
+    }
+
+    @Test
+    void endTripClosesTheTripAsEndedByTheRider() {
+        Bike bike = new Bike(BIKE, NOW.minusSeconds(600));
+        bike.changeState(IN_USE, NOW.minusSeconds(600));
+        when(bikes.findById(BIKE)).thenReturn(Optional.of(bike));
+
+        service.applyEvent(BIKE, END_TRIP, RIDER, "rider-7", null);
+
+        verify(trips).close(BIKE, NOW, TripEndReason.RIDER);
+    }
+
+    @Test
+    void maintenanceDuringATripClosesItWithMaintenanceReason() {
+        Bike bike = new Bike(BIKE, NOW.minusSeconds(600));
+        bike.changeState(IN_USE, NOW.minusSeconds(600));
+        when(bikes.findById(BIKE)).thenReturn(Optional.of(bike));
+
+        service.applyEvent(BIKE, SEND_TO_MAINTENANCE, FLEET_OPERATOR, "op-1", "Brakes");
+
+        verify(trips).close(BIKE, NOW, TripEndReason.MAINTENANCE);
+    }
+
+    @Test
+    void transitionsOutsideATripDoNotTouchTrips() {
+        when(bikes.findById(BIKE)).thenReturn(Optional.of(new Bike(BIKE, NOW)));
+
+        service.applyEvent(BIKE, SEND_TO_MAINTENANCE, SYSTEM, "ml-module", null);
+
+        verifyNoInteractions(trips);
     }
 
     @Test
