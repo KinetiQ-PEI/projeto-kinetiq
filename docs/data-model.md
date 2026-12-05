@@ -122,6 +122,7 @@ erDiagram
     maintenance_tickets {
         uuid ticket_id PK
         varchar code UK "T-0001"
+        varchar source "ML_ANOMALY, RULE, RIDER_REPORT, OPERATOR"
         varchar status "OPEN, CLAIMED, RESOLVED"
         varchar assigned_to "id Keycloak"
     }
@@ -143,7 +144,7 @@ erDiagram
 | `zones` | Área de operação, hubs e zonas proibidas (geofencing, filtros por zona) | Código em maiúsculas; polígono válido; tipo de zona conhecido |
 | `bike_positions` | Última posição de cada bicicleta, para o mapa e "que bikes estão nesta zona" | Bateria 0–100; velocidade 0–60 |
 | `alerts` | Alertas recebidos de `fleet.alerts` | Tipo e severidade iguais ao schema; `UNAUTHORIZED_ZONE` exige zona; `alert_id` único (reenvios não duplicam) |
-| `maintenance_tickets` | Fila do técnico (UC05–UC07) | Cada estado do ticket tem os campos certos (ex.: `CLAIMED` exige técnico e hora); datas por ordem; código `T-0001` automático |
+| `maintenance_tickets` | Fila do técnico (UC05–UC07). `source` diz de onde veio o ticket: `ML_ANOMALY`, `RULE` (regra de alerta), `RIDER_REPORT` ou `OPERATOR` | Cada estado do ticket tem os campos certos (ex.: `CLAIMED` exige técnico e hora); datas por ordem; código `T-0001` automático |
 | `trips` | Viagens (UC12, CO₂, analytics) | No máximo **uma viagem em curso por bicicleta**; fim depois do início; rota só depois de terminar |
 | `fleet_events` | Cópia durável dos eventos de domínio | **Só se acrescentam linhas** (um `UPDATE` dá erro); `event_id` único |
 
