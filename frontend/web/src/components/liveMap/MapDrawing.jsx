@@ -8,6 +8,30 @@ import './MapDrawing.css'
 // Marker shape per state, so the state is not shown by colour alone (WCAG 1.4.1).
 const SHAPES = { AVAILABLE: 'circle', IN_USE: 'triangle', IN_MAINTENANCE: 'diamond' }
 
+// Zone style per kind (zones.kind). Drawing order: operating area at the back, restricted zones on top.
+// Restricted zones are red and dashed, and their label says "Restricted", so colour is not the only cue.
+const ZONE_KINDS = {
+  OPERATING_AREA: { className: 'map-zone--operating', order: 0 },
+  HUB: { className: 'map-zone--hub', order: 1 },
+  RESTRICTED: { className: 'map-zone--restricted', order: 2 },
+}
+const zoneKind = (z) => ZONE_KINDS[z.kind] ?? ZONE_KINDS.HUB
+
+function describe(zones, bikeCount) {
+  const area = zones.find((z) => z.kind === 'OPERATING_AREA')
+  const hubs = zones.filter((z) => z.kind !== 'OPERATING_AREA' && z.kind !== 'RESTRICTED').length
+  const restricted = zones.filter((z) => z.kind === 'RESTRICTED').map((z) => z.name)
+  return [
+    'Schematic campus map',
+    area && `operating area ${area.name}`,
+    `${hubs} zones`,
+    restricted.length > 0 && `restricted zone: ${restricted.join(', ')}`,
+    `${bikeCount} bikes. The bike list below has the same information.`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
 function frameOf(zones) {
   const all = zones.map((z) => z.bounds)
   return {
@@ -41,12 +65,20 @@ export function MapLegend() {
         <span className="map-drawing__ring map-drawing__ring--legend" aria-hidden="true" />
         Located bike (ring and label)
       </li>
+      <li>
+        <span className="map-legend__swatch map-zone--restricted" aria-hidden="true" />
+        Restricted zone (red, dashed)
+      </li>
+      <li>
+        <span className="map-legend__swatch map-legend__swatch--operating" aria-hidden="true" />
+        Operating area (solid outline)
+      </li>
     </ul>
   )
 }
 
 export default function MapDrawing({ zones, bikes, selectedId }) {
-  const located = zones.filter((z) => z.bounds)
+  const located = zones.filter((z) => z.bounds).sort((a, b) => zoneKind(a).order - zoneKind(b).order)
   if (located.length === 0) return <p className="table-empty">No zone geometry to draw.</p>
   const frame = frameOf(located)
   const at = (lat, lng) => {
@@ -58,7 +90,7 @@ export default function MapDrawing({ zones, bikes, selectedId }) {
     <div
       className="map-drawing"
       role="img"
-      aria-label={`Schematic campus map with ${located.length} zones and ${bikes.length} bikes. The bike list below has the same information.`}
+      aria-label={describe(located, bikes.length)}
     >
       <svg viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <rect width="1000" height="640" className="map-drawing__ground" />
@@ -74,7 +106,7 @@ export default function MapDrawing({ zones, bikes, selectedId }) {
         return (
           <div
             key={z.zoneId}
-            className="map-drawing__zone"
+            className={`map-drawing__zone ${zoneKind(z).className}`}
             aria-hidden="true"
             style={{
               left: `${topLeft.left}%`,
@@ -83,7 +115,12 @@ export default function MapDrawing({ zones, bikes, selectedId }) {
               height: `${bottomRight.top - topLeft.top}%`,
             }}
           >
-            <span className="map-drawing__zone-name">{z.name}</span>
+            {z.kind !== 'OPERATING_AREA' && (
+              <span className="map-drawing__zone-name">
+                {z.name}
+                {z.kind === 'RESTRICTED' && ' · Restricted'}
+              </span>
+            )}
           </div>
         )
       })}

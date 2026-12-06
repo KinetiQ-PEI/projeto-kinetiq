@@ -31,9 +31,32 @@
 
 .map-drawing__zone {
   position: absolute;
-  border: 2px dashed var(--color-icon-muted);
   border-radius: 6px;
+}
+
+/* Zone styles per kind (also used by the legend swatches). */
+.map-zone--hub {
+  border: 2px dashed var(--color-icon-muted);
   background: rgba(37, 99, 235, 0.04);
+}
+
+.map-zone--restricted {
+  border: 2px dashed var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+/* Same rectangle as the hubs together, so its outline is drawn just outside them. */
+.map-zone--operating {
+  outline: 2px solid var(--color-text-subtle);
+  outline-offset: 5px;
+}
+
+/* The zone is small: its label goes under it, right-aligned, so it stays inside the drawing. */
+.map-zone--restricted .map-drawing__zone-name {
+  top: calc(100% + 4px);
+  right: 0;
+  left: auto;
+  color: var(--color-danger);
 }
 
 .map-drawing__zone-name {
@@ -129,4 +152,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.map-legend__swatch {
+  width: 18px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.map-legend__swatch--operating {
+  border: 2px solid var(--color-text-subtle);
 }
