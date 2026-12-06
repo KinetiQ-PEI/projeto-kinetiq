@@ -3,13 +3,6 @@
   min-width: 640px;
 }
 
-.bikes-table__id {
-  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
-  font-size: 13.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 .bikes-table tbody tr[aria-current='true'] {
   background: var(--color-primary-soft);
 }

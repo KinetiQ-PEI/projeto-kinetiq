@@ -32,7 +32,7 @@ export default function BikesTable({ bikes, selectedId, linkSearch }) {
                   <Link
                     data-bike-id={bike.bikeId}
                     to={{ pathname: `/bikes/${bike.bikeId}`, search: linkSearch }}
-                    className="bikes-table__id"
+                    className="bike-id"
                     aria-current={selected ? 'page' : undefined}
                   >
                     {bike.bikeId}

@@ -16,12 +16,18 @@ export const fleet = {
   },
 }
 
-// Zones: `zoneId` is the zone code from the zones table (docs/data-model.md).
+// Zones: `zoneId` is the zone code from the zones table (docs/data-model.md). `kind` uses the same values
+// as zones.kind: OPERATING_AREA, HUB or RESTRICTED. `bounds` is the zone's rectangle (the API would send the
+// polygon), for the Live map: the operating area and the hubs are the sample zones of the SQL migration;
+// CONSTRUCTION_SITE is a mock-only restricted zone inside the Library Hub.
+const bounds = (south, west, north, east) => ({ south, west, north, east })
 export const zones = [
-  { zoneId: 'NORTH_CAMPUS', name: 'North Campus' },
-  { zoneId: 'LIBRARY_HUB', name: 'Library Hub' },
-  { zoneId: 'STATION_HUB', name: 'Station Hub' },
-  { zoneId: 'SPORTS_HALL', name: 'Sports Hall' },
+  { zoneId: 'CAMPUS_AVEIRO', name: 'Campus Aveiro', kind: 'OPERATING_AREA', bounds: bounds(40.6325, -8.6643, 40.6485, -8.6433) },
+  { zoneId: 'NORTH_CAMPUS', name: 'North Campus', kind: 'HUB', bounds: bounds(40.6405, -8.6643, 40.6485, -8.6538) },
+  { zoneId: 'LIBRARY_HUB', name: 'Library Hub', kind: 'HUB', bounds: bounds(40.6405, -8.6538, 40.6485, -8.6433) },
+  { zoneId: 'STATION_HUB', name: 'Station Hub', kind: 'HUB', bounds: bounds(40.6325, -8.6538, 40.6405, -8.6433) },
+  { zoneId: 'SPORTS_HALL', name: 'Sports Hall', kind: 'HUB', bounds: bounds(40.6325, -8.6643, 40.6405, -8.6538) },
+  { zoneId: 'CONSTRUCTION_SITE', name: 'Construction site', kind: 'RESTRICTED', bounds: bounds(40.6410, -8.6480, 40.6424, -8.6448) },
 ]
 
 export const shifts = ['All day', 'Morning', 'Afternoon']
