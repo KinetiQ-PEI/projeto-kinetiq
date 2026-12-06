@@ -18,6 +18,12 @@ import './ReportsPage.css'
 const KG_CO2_PER_TREE_YEAR = 22
 const number = (n) => n.toLocaleString('en-GB')
 
+// What these sections still depend on, shown in the draft notice.
+const DRAFT_NOTES = [
+  'CO₂ by department needs a department attribute in Keycloak that does not exist yet. It will only show groups with several people, so no one can be identified.',
+  'The “Model” column of the anomaly patterns (ML) depends on KIQ-58.',
+]
+
 async function loadReports() {
   const [report, modules] = await Promise.all([getReport(), listModules()])
   return { report, forecasting: modules.find((m) => m.key === DEMAND_FORECASTING) }
@@ -108,7 +114,7 @@ export default function ReportsPage() {
         subtitle={report && `${report.period} · how the fleet is used, what it saves and where problems repeat`}
         actions={<UnavailableAction>Export CSV</UnavailableAction>}
       />
-      <DraftNotice />
+      <DraftNotice notes={DRAFT_NOTES} />
 
       <DataState status={status} hasData={Boolean(data)} onRetry={reload}>
         {report && (
