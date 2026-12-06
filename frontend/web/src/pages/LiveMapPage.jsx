@@ -69,9 +69,12 @@ export default function LiveMapPage() {
   const [params, setParams] = useSearchParams()
   const bikeId = params.get('bike')?.toUpperCase() ?? null
 
+  // Every zone is drawn; only hubs are filters (bikes belong to a hub, not to the operating area or a
+  // restricted zone). Any other ?zone= counts as no filter, so the select and the list always agree.
   const zones = data?.zones ?? []
+  const hubs = zones.filter((z) => z.kind === 'HUB')
   const zoneParam = params.get('zone') ?? ALL_ZONES
-  const zone = zones.some((z) => z.zoneId === zoneParam) ? zoneParam : ALL_ZONES
+  const zone = hubs.some((z) => z.zoneId === zoneParam) ? zoneParam : ALL_ZONES
   const onMap = (data?.bikes ?? []).filter(hasPosition)
   const visible = onMap.filter((b) => !zone || b.zoneCode === zone)
   const located = bikeId && data?.bikes.find((b) => b.bikeId === bikeId)
@@ -101,7 +104,7 @@ export default function LiveMapPage() {
               value={zone}
               onChange={setZone}
               minWidth={160}
-              options={[{ value: ALL_ZONES, label: 'All zones' }, ...zones.map((z) => ({ value: z.zoneId, label: z.name }))]}
+              options={[{ value: ALL_ZONES, label: 'All zones' }, ...hubs.map((z) => ({ value: z.zoneId, label: z.name }))]}
             />
           )
         }

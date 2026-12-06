@@ -83,7 +83,8 @@ export default function OverviewPage() {
                 minWidth={160}
                 options={[
                   { value: ALL_ZONES, label: 'All zones' },
-                  ...data.zones.map((z) => ({ value: z.zoneId, label: z.name })),
+                  // Only hubs: the operating area and restricted zones are not filters.
+                  ...data.zones.filter((z) => z.kind === 'HUB').map((z) => ({ value: z.zoneId, label: z.name })),
                 ]}
               />
               {/* TODO: the shift filter has no data behind it yet (needs trips per shift from the API). */}
