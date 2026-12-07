@@ -113,7 +113,10 @@ Quem pode ler:
 
 | Endpoint | Papéis |
 |---|---|
-| `GET /bikes`, `GET /bikes/{bikeId}/transitions` | `FLEET_OPERATOR`, `MAINTENANCE_TECHNICIAN`, `FLEET_ANALYST`, `SYSTEM` (rider → 403) |
+| `GET /bikes`, `GET /bikes/{bikeId}/transitions`, `GET /fleet/**`, `GET /zones/**`, `GET /alerts`, `GET /maintenance-tickets/**` | `FLEET_OPERATOR`, `MAINTENANCE_TECHNICIAN`, `FLEET_ANALYST`, `SYSTEM` (rider → 403) |
+| `POST /alerts/{alertId}/acknowledge` | `FLEET_OPERATOR`, `MAINTENANCE_TECHNICIAN`, `SYSTEM` |
+| `POST /bikes/{bikeId}/breakdown` | `RIDER` |
+| `POST /maintenance-tickets`, `.../claim`, `.../resolve` | o serviço de manutenção verifica o papel (abrir: operador, técnico, sistema; aceitar e resolver: técnico) |
 | `GET /bikes/{bikeId}/state`, `POST /bikes/{bikeId}/transitions` | todos; o que cada papel pode mudar é a tabela de transições acima |
 
 Se o corpo ainda trouxer `actorRole`/`actorId`, são ignorados. `SYSTEM` é o papel da service account do
@@ -131,7 +134,7 @@ cliente `kinetiq-api`, usado pelos serviços internos com *client credentials*.
 | `GET` | `/alerts?status=open` | Alertas em aberto, com `handling`: `OPEN`, `ACKNOWLEDGED` ou `TICKET_OPEN` |
 | `POST` | `/alerts/{alertId}/acknowledge` | Marcar um alerta como visto |
 | `GET` | `/maintenance-tickets[?status=OPEN\|CLAIMED\|RESOLVED]` | Fila do técnico |
-| `POST` | `/maintenance-tickets` | Abrir ticket (`bikeId`, `alertId` opcional, `reason`, `actorRole`, `actorId`) |
+| `POST` | `/maintenance-tickets` | Abrir ticket (`bikeId`, `alertId` opcional, `reason`) |
 | `POST` | `/maintenance-tickets/{id}/claim` | O técnico aceita o ticket |
 | `POST` | `/maintenance-tickets/{id}/resolve` | O técnico resolve: `REPAIRED` (volta à frota) ou `RETIRED` |
 | `POST` | `/bikes/{bikeId}/breakdown` | O rider reporta uma avaria a meio da viagem |

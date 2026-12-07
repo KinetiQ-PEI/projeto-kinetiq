@@ -19,8 +19,10 @@ import java.util.Arrays;
  * <ul>
  *   <li>Sem token ou com token inválido/expirado → 401.</li>
  *   <li>Token sem nenhum papel do KinetiQ → 403.</li>
- *   <li>Lista da frota ({@code GET /bikes}) e histórico ({@code GET /bikes/{id}/transitions}): só staff;
+ *   <li>Dashboard (lista da frota, histórico, métricas, zonas, alertas e tickets): só staff;
  *       um rider recebe 403.</li>
+ *   <li>Reportar avaria: só o rider. Abrir, aceitar e resolver tickets: o serviço de manutenção
+ *       verifica o papel.</li>
  *   <li>O que cada papel pode fazer a uma bicicleta continua a ser decidido pela máquina de estados.</li>
  * </ul>
  */
@@ -38,6 +40,13 @@ public class SecurityConfig {
             ActorRole.SYSTEM.name()
     };
 
+    /** Quem trata dos alertas: o analista só consulta. */
+    private static final String[] OPERATIONS_ROLES = {
+            ActorRole.FLEET_OPERATOR.name(),
+            ActorRole.MAINTENANCE_TECHNICIAN.name(),
+            ActorRole.SYSTEM.name()
+    };
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -46,8 +55,12 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
-                        // Frota inteira e histórico: só staff (o rider só vê a bicicleta que usa)
-                        .requestMatchers(HttpMethod.GET, "/bikes", "/bikes/*/transitions").hasAnyRole(STAFF_ROLES)
+                        // Dashboard (frota, histórico, métricas, zonas, alertas, tickets): só staff
+                        .requestMatchers(HttpMethod.GET, "/bikes", "/bikes/*/transitions",
+                                "/fleet/**", "/zones", "/zones/**",
+                                "/alerts", "/maintenance-tickets", "/maintenance-tickets/**").hasAnyRole(STAFF_ROLES)
+                        .requestMatchers(HttpMethod.POST, "/alerts/*/acknowledge").hasAnyRole(OPERATIONS_ROLES)
+                        .requestMatchers(HttpMethod.POST, "/bikes/*/breakdown").hasRole(ActorRole.RIDER.name())
                         // Estado de uma bicicleta e pedidos de transição: todos os papéis;
                         // o que cada um pode mudar é decidido pela máquina de estados
                         .anyRequest().hasAnyRole(KINETIQ_ROLES))
