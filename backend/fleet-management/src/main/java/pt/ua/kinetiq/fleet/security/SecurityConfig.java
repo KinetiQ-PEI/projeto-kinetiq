@@ -2,6 +2,7 @@ package pt.ua.kinetiq.fleet.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -18,6 +19,8 @@ import java.util.Arrays;
  * <ul>
  *   <li>Sem token ou com token inválido/expirado → 401.</li>
  *   <li>Token sem nenhum papel do KinetiQ → 403.</li>
+ *   <li>Lista da frota ({@code GET /bikes}) e histórico ({@code GET /bikes/{id}/transitions}): só staff;
+ *       um rider recebe 403.</li>
  *   <li>O que cada papel pode fazer a uma bicicleta continua a ser decidido pela máquina de estados.</li>
  * </ul>
  */
@@ -27,6 +30,14 @@ public class SecurityConfig {
     private static final String[] KINETIQ_ROLES =
             Arrays.stream(ActorRole.values()).map(Enum::name).toArray(String[]::new);
 
+    /** Quem vê a frota toda (dashboard): todos menos o rider. */
+    private static final String[] STAFF_ROLES = {
+            ActorRole.FLEET_OPERATOR.name(),
+            ActorRole.MAINTENANCE_TECHNICIAN.name(),
+            ActorRole.FLEET_ANALYST.name(),
+            ActorRole.SYSTEM.name()
+    };
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
@@ -35,6 +46,10 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/error").permitAll()
+                        // Frota inteira e histórico: só staff (o rider só vê a bicicleta que usa)
+                        .requestMatchers(HttpMethod.GET, "/bikes", "/bikes/*/transitions").hasAnyRole(STAFF_ROLES)
+                        // Estado de uma bicicleta e pedidos de transição: todos os papéis;
+                        // o que cada um pode mudar é decidido pela máquina de estados
                         .anyRequest().hasAnyRole(KINETIQ_ROLES))
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));

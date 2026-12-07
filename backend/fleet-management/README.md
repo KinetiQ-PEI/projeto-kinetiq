@@ -109,6 +109,13 @@ no corpo do pedido:
   `MAINTENANCE_TECHNICIAN`, `FLEET_ANALYST` ou `SYSTEM`. Cada utilizador tem exatamente um;
 - **id** = `sub` do token (fica no histórico como `actorId`).
 
+Quem pode ler:
+
+| Endpoint | Papéis |
+|---|---|
+| `GET /bikes`, `GET /bikes/{bikeId}/transitions` | `FLEET_OPERATOR`, `MAINTENANCE_TECHNICIAN`, `FLEET_ANALYST`, `SYSTEM` (rider → 403) |
+| `GET /bikes/{bikeId}/state`, `POST /bikes/{bikeId}/transitions` | todos; o que cada papel pode mudar é a tabela de transições acima |
+
 Se o corpo ainda trouxer `actorRole`/`actorId`, são ignorados. `SYSTEM` é o papel da service account do
 cliente `kinetiq-api`, usado pelos serviços internos com *client credentials*.
 

@@ -90,4 +90,24 @@ class BikeOverviewControllerTest {
 
         verify(repository, never()).findAll(any(), any());
     }
+
+    @Test
+    void technicianAndAnalystCanListTheFleet() throws Exception {
+        when(repository.findAll(null, null)).thenReturn(List.of(bike("MB-2026-001", BikeState.AVAILABLE, 87, "LIBRARY_HUB")));
+
+        mvc.perform(get("/bikes").with(TestJwt.as(ActorRole.MAINTENANCE_TECHNICIAN, "tech-uuid")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/bikes").with(TestJwt.as(ActorRole.FLEET_ANALYST, "analyst-uuid")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void riderCannotListTheFleet() throws Exception {
+        mvc.perform(get("/bikes").with(TestJwt.as(ActorRole.RIDER, "rider-17")))
+                .andExpect(status().isForbidden());
+
+        verify(repository, never()).findAll(any(), any());
+    }
 }

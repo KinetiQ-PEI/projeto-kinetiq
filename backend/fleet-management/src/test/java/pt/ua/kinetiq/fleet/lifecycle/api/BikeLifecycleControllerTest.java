@@ -21,6 +21,7 @@ import pt.ua.kinetiq.fleet.security.TestJwt;
 
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -144,6 +145,67 @@ class BikeLifecycleControllerTest {
 
         verify(service).applyEvent(BIKE, LifecycleEvent.RETIRE, ActorRole.MAINTENANCE_TECHNICIAN,
                 "tech-uuid", null);
+    }
+
+    @Test
+    void technicianCanRepairOrRetireBikeInMaintenance() throws Exception {
+        Bike repaired = availableBike();
+        repaired.changeState(BikeState.IN_MAINTENANCE, Instant.parse("2026-11-22T09:00:00Z"));
+        serviceAppliesRealStateMachine(repaired);
+
+        mvc.perform(post("/bikes/{id}/transitions", BIKE)
+                        .with(TestJwt.as(ActorRole.MAINTENANCE_TECHNICIAN, "tech-uuid"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"event": "COMPLETE_REPAIR", "reason": "Brakes replaced"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("AVAILABLE"));
+
+        Bike broken = availableBike();
+        broken.changeState(BikeState.IN_MAINTENANCE, Instant.parse("2026-11-22T09:00:00Z"));
+        serviceAppliesRealStateMachine(broken);
+
+        mvc.perform(post("/bikes/{id}/transitions", BIKE)
+                        .with(TestJwt.as(ActorRole.MAINTENANCE_TECHNICIAN, "tech-uuid"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"event": "RETIRE", "reason": "Frame cannot be repaired"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("RETIRED"));
+    }
+
+    // ---------- Quem pode ler ----------
+
+    @Test
+    void riderCanSeeTheStateOfABike() throws Exception {
+        when(service.getBike(BIKE)).thenReturn(availableBike());
+        when(service.allowedEvents(BikeState.AVAILABLE, ActorRole.RIDER))
+                .thenReturn(EnumSet.of(LifecycleEvent.START_TRIP));
+
+        mvc.perform(get("/bikes/{id}/state", BIKE).with(TestJwt.as(ActorRole.RIDER, "rider-17")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void riderCannotSeeTheHistoryOfABike() throws Exception {
+        mvc.perform(get("/bikes/{id}/transitions", BIKE).with(TestJwt.as(ActorRole.RIDER, "rider-17")))
+                .andExpect(status().isForbidden());
+
+        verify(service, never()).getHistory(any());
+    }
+
+    @Test
+    void staffCanSeeTheHistoryOfABike() throws Exception {
+        when(service.getHistory(BIKE)).thenReturn(List.of());
+
+        for (ActorRole role : List.of(ActorRole.FLEET_OPERATOR, ActorRole.MAINTENANCE_TECHNICIAN,
+                ActorRole.FLEET_ANALYST)) {
+            mvc.perform(get("/bikes/{id}/transitions", BIKE).with(TestJwt.as(role, "staff-uuid")))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(0));
+        }
     }
 
     // ---------- Comportamento que já existia ----------
