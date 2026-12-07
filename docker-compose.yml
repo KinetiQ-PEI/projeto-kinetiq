@@ -243,8 +243,7 @@ services:
 
   # Fleet Management Service: máquina de estados do ciclo de vida (backend/fleet-management)
   #   docker compose --profile app up -d --build fleet-management
-  # A 8081 NÃO é publicada no host: o papel ainda vem no corpo do pedido (sem JWT), por isso só
-  # os outros contentores lhe chegam, por fleet-management:8081.
+  # Todos os pedidos precisam de um token do Keycloak (realm kinetiq), por isso a 8081 já pode ser publicada.
   fleet-management:
     build: ./backend/fleet-management
     profiles: [app]
@@ -255,8 +254,8 @@ services:
         condition: service_completed_successfully
       keycloak:
         condition: service_healthy
-    expose:
-      - "8081"
+    ports:
+      - "8081:8081"
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-kinetiq}
       DB_USER: ${POSTGRES_USER:-kinetiq}
