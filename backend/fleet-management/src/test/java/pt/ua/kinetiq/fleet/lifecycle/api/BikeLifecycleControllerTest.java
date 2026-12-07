@@ -18,6 +18,7 @@ import pt.ua.kinetiq.fleet.lifecycle.service.BikeLifecycleService;
 import pt.ua.kinetiq.fleet.lifecycle.service.BikeNotFoundException;
 import pt.ua.kinetiq.fleet.security.SecurityConfig;
 import pt.ua.kinetiq.fleet.security.TestJwt;
+import static org.mockito.Mockito.doAnswer;
 
 import java.time.Instant;
 import java.util.EnumSet;
@@ -54,16 +55,20 @@ class BikeLifecycleControllerTest {
         return new Bike(BIKE, Instant.parse("2026-11-22T10:00:00Z"));
     }
 
-    /** O serviço simulado usa a máquina de estados verdadeira, com o papel que o controller lhe passa. */
+        /**
+     * O serviço simulado usa a máquina de estados verdadeira, com o papel que o controller lhe passa.
+     * Usa doAnswer(...).when(...) para poder ser chamado mais do que uma vez no mesmo teste: com
+     * when(service.applyEvent(...)) a segunda chamada corria a resposta anterior com argumentos null.
+     */
     private void serviceAppliesRealStateMachine(Bike bike) {
-        when(service.applyEvent(eq(BIKE), any(), any(), any(), any())).thenAnswer(invocation -> {
+        doAnswer(invocation -> {
             LifecycleEvent event = invocation.getArgument(1);
             ActorRole role = invocation.getArgument(2);
             bike.changeState(fsm.next(bike.getState(), event, role), Instant.parse("2026-11-22T10:05:00Z"));
             return bike;
-        });
-        when(service.allowedEvents(any(), any())).thenAnswer(invocation ->
-                fsm.allowedEvents(invocation.getArgument(0), invocation.<ActorRole>getArgument(1)));
+        }).when(service).applyEvent(eq(BIKE), any(), any(), any(), any());
+        doAnswer(invocation -> fsm.allowedEvents(invocation.getArgument(0), invocation.<ActorRole>getArgument(1)))
+                .when(service).allowedEvents(any(), any());
     }
 
     // ---------- Autenticação ----------
