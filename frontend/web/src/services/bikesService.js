@@ -65,7 +65,8 @@ export async function getBikeTransitions(bikeId) {
 
 /**
  * Ask for a state change. Like the backend: 409 if the event is not possible from the current
- * state, 403 if the role may not request it. Returns the new state.
+ * state, 403 if the role may not request it. Returns the new state. Ending a trip on a bike with an
+ * open ticket sends it straight to IN_MAINTENANCE (the backend does both in one transaction).
  */
 export async function requestTransition(bikeId, { event, actorRole, actorId, reason }) {
   const path = bikePath(bikeId, 'transitions')
@@ -76,10 +77,25 @@ export async function requestTransition(bikeId, { event, actorRole, actorId, rea
   if (!transition) throw new ApiError('POST', path, 409)
   if (!transition.roles.includes(actorRole)) throw new ApiError('POST', path, 403)
 
-  const occurredAt = new Date().toISOString()
-  store.history.push({ bikeId, fromState: bike.state, toState: transition.to, event, actorRole, actorId, reason, occurredAt })
-  Object.assign(bike, { state: transition.to, stateChangedAt: occurredAt })
+  const now = Date.now()
+  applyMockTransition(bike, { toState: transition.to, event, actorRole, actorId, reason, occurredAt: new Date(now).toISOString() })
+  if (event === 'END_TRIP' && bike.openTickets > 0) {
+    // 1 ms later, so the history stays in order.
+    applyMockTransition(bike, {
+      toState: 'IN_MAINTENANCE',
+      event: 'SEND_TO_MAINTENANCE',
+      actorRole: 'SYSTEM',
+      actorId: 'maintenance-ticket',
+      reason: 'Open maintenance ticket',
+      occurredAt: new Date(now + 1).toISOString(),
+    })
+  }
   return fromMock(stateResponse(bike, actorRole))
+}
+
+function applyMockTransition(bike, { toState, event, actorRole, actorId, reason, occurredAt }) {
+  store.history.push({ bikeId: bike.bikeId, fromState: bike.state, toState, event, actorRole, actorId, reason, occurredAt })
+  Object.assign(bike, { state: toState, stateChangedAt: occurredAt })
 }
 
 /**

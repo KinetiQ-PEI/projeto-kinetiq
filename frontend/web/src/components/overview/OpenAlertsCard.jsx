@@ -56,8 +56,8 @@ export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onC
     const alert = ticketFor
     setBusy(true)
     try {
-      await onCreateTicket(alert)
-      setFeedback({ tone: 'success', text: `Maintenance ticket created for ${alert.bikeId}. The bike is now in maintenance.` })
+      const ticket = await onCreateTicket(alert)
+      setFeedback({ tone: 'success', text: `Ticket ${ticket.code} created for ${alert.bikeId}.` })
     } catch (error) {
       setFeedback({ tone: 'error', text: describeActionError(error, alert.bikeId, 'create a maintenance ticket') })
     } finally {
@@ -126,7 +126,10 @@ export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onC
             <p>
               Bike <strong>{ticketFor.bikeId}</strong>: {ticketFor.details}.
             </p>
-            <p>The bike will be taken out of service (In maintenance) right away and a technician will be notified.</p>
+            <p>
+              An available bike is taken out of service (In maintenance) right away; a bike on a trip goes to
+              maintenance when the trip ends. A technician will be notified.
+            </p>
           </>
         )}
       </ConfirmDialog>
