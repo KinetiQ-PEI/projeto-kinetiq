@@ -2,7 +2,7 @@
 // TODO (to confirm): align with the Keycloak roles and the Fleet Management state machine.
 const ROLE_PERMISSIONS = {
   FLEET_OPERATOR: ['alerts:acknowledge', 'tickets:create'],
-  MAINTENANCE_TECHNICIAN: ['alerts:acknowledge', 'tickets:create'],
+  MAINTENANCE_TECHNICIAN: ['alerts:acknowledge', 'tickets:create', 'tickets:claim', 'tickets:resolve'],
   FLEET_ANALYST: [],
   RIDER: [],
 }

@@ -36,6 +36,7 @@ página  →  src/services/*Service.js  →  dados falsos (src/data/mock/)
   - `VITE_USE_MOCKS=false`: todas as áreas usam a API.
   - `VITE_REAL_API=bikes`: só essas áreas usam a API, o resto continua com dados falsos. Áreas
     (separadas por vírgulas): `overview`, `alerts`, `bikes`, `maintenance`, `users`, `reports`.
+  - `VITE_DEV_ROLE=MAINTENANCE_TECHNICIAN`: entra como o técnico Tiago Ferreira em vez da operadora Rita Almeida (só em desenvolvimento, até haver login com o Keycloak).
 - Em desenvolvimento, o Vite reencaminha `/api/...` para `API_PROXY_TARGET` (por omissão
   `http://localhost:8081`, o Fleet Management; mais tarde a API Gateway). O browser fala sempre com a
   mesma origem, por isso não há problemas de CORS.
