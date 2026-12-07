@@ -62,7 +62,7 @@ foram testados com o Fleet Management a correr.
 | Overview | `GET /zones`, `GET /zones/stats` | Zonas (código + nome) e bicicletas por zona e estado | Tabela `zones` |
 | Overview | `GET /alerts?status=open` | Alertas abertos (`FleetAlertEvent` + `handling`) | Tabela `alerts`; `handling` derivado de `acknowledged_at` e de `maintenance_tickets.alert_id` |
 | Overview | `POST /alerts/{alertId}/acknowledge` | Marcar um alerta como visto (fica no histórico) | `alerts.acknowledged_at` |
-| Overview, Bikes | `POST /maintenance-tickets` | Criar ticket (`alertId`, `bikeId`, `reason`): a partir de um alerta no Overview, ou com "Send to maintenance" na página Bikes (`alertId` a `null`) | Faz internamente a transição `SEND_TO_MAINTENANCE`, para o histórico e o evento no Kafka ficarem certos |
+| Overview, Bikes | `POST /maintenance-tickets` | Criar ticket (`alertId`, `bikeId`, `reason`): a partir de um alerta no Overview, ou com "Send to maintenance" na página Bikes (`alertId` a `null`) | ✅ Já existe (PR #15). Bicicleta `AVAILABLE`: faz internamente a transição `SEND_TO_MAINTENANCE`; `IN_USE`: continua em uso e vai para manutenção no `END_TRIP`; `IN_MAINTENANCE`: fica como está |
 | Bikes | `GET /bikes` | Lista com `bikeId`, `state`, `stateChangedAt`, `batteryLevel`, `zoneCode`, `zoneName`, `openTickets` (pesquisa e filtros feitos no browser) | Vista `v_bike_overview` (**ainda não existe**) |
 | Bikes | `GET /bikes/{id}/state?role=` | Estado atual e eventos permitidos para o papel | ✅ Já existe (Fleet Management, PR #4) |
 | Bikes | `POST /bikes/{id}/transitions` | Pedir uma mudança de estado | ✅ Já existe (PR #4) |
@@ -80,7 +80,8 @@ mostrados ao utilizador com uma mensagem clara.
 O utilizador está simulado em `src/services/session.js` (Fleet Operator) até o Keycloak estar ligado.
 O que cada papel pode fazer está em `src/data/permissions.js` (RNF08, a confirmar). Na página Bikes, os
 botões de transição vêm do `allowedEvents` que a API devolve para o papel, por isso nunca aparece uma
-ação que a máquina de estados recuse.
+ação que a máquina de estados recuse. "Send to maintenance" cria um ticket. "Complete repair" não aparece:
+a reparação faz-se resolvendo o ticket na página Maintenance (o histórico continua a mostrar o evento).
 
 ## Estrutura
 

@@ -10,7 +10,6 @@ const CONSEQUENCES = {
   START_TRIP: 'The bike will be marked as in use.',
   END_TRIP: 'The trip ends and the bike becomes available again.',
   SEND_TO_MAINTENANCE: 'A maintenance ticket is created and the bike is taken out of service right away (In maintenance).',
-  COMPLETE_REPAIR: 'The bike goes back to the fleet as Available.',
   RETIRE: 'The bike leaves the active fleet and the live map. Its history is kept. This cannot be undone.',
 }
 
