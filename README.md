@@ -207,6 +207,49 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
 
 Ou no Kafka UI: http://localhost:8089 → Topics → `telemetry.device.raw` → Messages (modo Live).
 
+### Keycloak: realm `kinetiq` (KIQ-70)
+
+O realm é importado de [`infra/keycloak/kinetiq-realm.json`](infra/keycloak/kinetiq-realm.json) no arranque
+do Keycloak, por isso toda a equipa tem os mesmos papéis, clientes e utilizadores. O import só acontece
+se o realm ainda não existir: depois de alterar o ficheiro, apagar o realm na consola de admin
+(http://localhost:8180, admin / admin) ou fazer `docker compose down -v`.
+
+Utilizadores de teste (password = username):
+
+| Utilizador   | Papel                    |
+|--------------|--------------------------|
+| `rider`      | `RIDER`                  |
+| `operator`   | `FLEET_OPERATOR`         |
+| `technician` | `MAINTENANCE_TECHNICIAN` |
+| `analyst`    | `FLEET_ANALYST`          |
+
+Clientes:
+
+| Cliente       | Tipo                                  | Para quê |
+|---------------|---------------------------------------|----------|
+| `kinetiq-web` | público, Authorization Code + PKCE (S256), redirect `http://localhost:5173/*` | login da dashboard (KIQ-65) |
+| `kinetiq-api` | confidencial, secret `kinetiq-api-dev-secret` | serviços internos (client credentials → papel `SYSTEM`) e tokens de teste com `curl` |
+
+O secret só serve para desenvolvimento local.
+
+Obter um token e chamar o Fleet Management:
+
+```bash
+# token de um utilizador (ex.: operator)
+TOKEN=$(curl -s http://localhost:8180/realms/kinetiq/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=kinetiq-api -d client_secret=kinetiq-api-dev-secret \
+  -d username=operator -d password=operator | jq -r .access_token)
+
+# token de serviço interno (papel SYSTEM)
+TOKEN=$(curl -s http://localhost:8180/realms/kinetiq/protocol/openid-connect/token \
+  -d grant_type=client_credentials -d client_id=kinetiq-api -d client_secret=kinetiq-api-dev-secret \
+  | jq -r .access_token)
+
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/bikes/MB-2026-001/state
+```
+
+Os serviços leem o papel de `realm_access.roles` e o id de quem pede do `sub` do token.
+
 ### Ligar um serviço Spring Boot
 
 Quando o serviço corre **no host** (IDE / `./mvnw spring-boot:run`):
