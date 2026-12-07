@@ -1,0 +1,100 @@
+{
+  "realm": "kinetiq",
+  "displayName": "KinetiQ",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      { "name": "RIDER", "description": "Utilizador da app mobile: inicia e termina viagens" },
+      { "name": "FLEET_OPERATOR", "description": "Gere a frota na dashboard" },
+      { "name": "MAINTENANCE_TECHNICIAN", "description": "Trata dos tickets de manutenção" },
+      { "name": "FLEET_ANALYST", "description": "Só consulta métricas e relatórios" },
+      { "name": "SYSTEM", "description": "Serviços internos (client credentials). Só a service account do kinetiq-api o tem" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "kinetiq-web",
+      "name": "KinetiQ Web (dashboard)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "http://localhost:5173",
+      "baseUrl": "/",
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      }
+    },
+    {
+      "clientId": "kinetiq-api",
+      "name": "KinetiQ API (serviços internos)",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "kinetiq-api-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "rider",
+      "email": "rider@kinetiq.test",
+      "firstName": "Rui",
+      "lastName": "Rider",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "rider", "temporary": false }],
+      "realmRoles": ["RIDER"]
+    },
+    {
+      "username": "operator",
+      "email": "operator@kinetiq.test",
+      "firstName": "Rita",
+      "lastName": "Operator",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "operator", "temporary": false }],
+      "realmRoles": ["FLEET_OPERATOR"]
+    },
+    {
+      "username": "technician",
+      "email": "technician@kinetiq.test",
+      "firstName": "Tiago",
+      "lastName": "Technician",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "technician", "temporary": false }],
+      "realmRoles": ["MAINTENANCE_TECHNICIAN"]
+    },
+    {
+      "username": "analyst",
+      "email": "analyst@kinetiq.test",
+      "firstName": "Ana",
+      "lastName": "Analyst",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "analyst", "temporary": false }],
+      "realmRoles": ["FLEET_ANALYST"]
+    },
+    {
+      "username": "service-account-kinetiq-api",
+      "enabled": true,
+      "serviceAccountClientId": "kinetiq-api",
+      "realmRoles": ["SYSTEM"]
+    }
+  ]
+}

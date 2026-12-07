@@ -263,9 +263,14 @@ services:
     restart: unless-stopped
 
   # Authentication Service: http://localhost:8180 (consola de admin)
+  # O realm "kinetiq" (papéis, clientes e utilizadores de teste) é importado de infra/keycloak/ no arranque.
+  # O import só acontece se o realm ainda não existir: para apanhar alterações ao ficheiro, apagar o
+  # realm na consola de admin ou fazer "docker compose down -v".
   keycloak:
     image: quay.io/keycloak/keycloak:26.4.0
-    command: start-dev
+    command: start-dev --import-realm
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
     depends_on:
       postgres:
         condition: service_healthy
