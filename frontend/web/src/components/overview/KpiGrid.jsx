@@ -1,6 +1,5 @@
 import StatCard from '../StatCard.jsx'
 import { percent } from '../../utils/format.js'
-import './KpiGrid.css'
 
 // The three live KPI tiles at the top of the Overview (RF09).
 // Availability and utilization are computed over the active fleet (everything except RETIRED).
@@ -12,7 +11,7 @@ export default function KpiGrid({ fleet, kpis }) {
   const up = delta >= 0
 
   return (
-    <section aria-label="Key indicators" className="kpi-grid">
+    <section aria-label="Key indicators" className="stat-grid">
       <StatCard
         label="Availability"
         value={`${percent(AVAILABLE, activeFleet)}%`}

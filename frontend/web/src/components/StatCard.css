@@ -47,3 +47,10 @@
   color: var(--color-danger);
   font-weight: 600;
 }
+
+/* Row of stat cards (Overview, Maintenance, Reports). */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
