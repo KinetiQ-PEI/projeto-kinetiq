@@ -46,11 +46,12 @@ página  →  src/services/*Service.js  →  dados falsos (src/data/mock/)
 1. Na raiz: `docker compose up -d` (Postgres e Kafka).
 2. Em `backend/fleet-management`: `mvn spring-boot:run` (fica em `localhost:8081`). Em Docker a porta 8081
    não é publicada no host, por isso o proxy do Vite não lhe chega.
-3. Em `frontend/web/.env`: `VITE_REAL_API=bikes`, e depois `npm run dev`.
+3. Em `frontend/web/.env`: `VITE_REAL_API=bikes` (ou `bikes,maintenance,alerts`, para testar também os
+   tickets e os alertas), e depois `npm run dev`. Com `VITE_DEV_ROLE=MAINTENANCE_TECHNICIAN` entra-se como técnico.
 
-Enquanto o `GET /bikes` não existir, a lista mostra o erro "Could not load the data.". O detalhe
-(`/bikes/MB-2026-001`), o histórico e as transições devem funcionar com o serviço real, mas ainda não
-foram testados com o Fleet Management a correr.
+A base de dados começa com as bicicletas `MB-2026-001` a `MB-2026-005` (migração V1), todas `AVAILABLE` e
+ainda sem bateria, posição nem zona (a lista mostra "—"). A lista, o detalhe (`/bikes/MB-2026-001`), o
+histórico e as transições, e os tickets (criar, claim e resolve) foram testados com o Fleet Management a correr.
 
 ### Endpoints que o frontend espera (a confirmar com o backend)
 
@@ -63,7 +64,7 @@ foram testados com o Fleet Management a correr.
 | Overview | `GET /alerts?status=open` | Alertas abertos (`FleetAlertEvent` + `handling`) | Tabela `alerts`; `handling` derivado de `acknowledged_at` e de `maintenance_tickets.alert_id` |
 | Overview | `POST /alerts/{alertId}/acknowledge` | Marcar um alerta como visto (fica no histórico) | `alerts.acknowledged_at` |
 | Overview, Bikes | `POST /maintenance-tickets` | Criar ticket (`alertId`, `bikeId`, `reason`): a partir de um alerta no Overview, ou com "Send to maintenance" na página Bikes (`alertId` a `null`) | ✅ Já existe (PR #15). Bicicleta `AVAILABLE`: faz internamente a transição `SEND_TO_MAINTENANCE`; `IN_USE`: continua em uso e vai para manutenção no `END_TRIP`; `IN_MAINTENANCE`: fica como está |
-| Bikes | `GET /bikes` | Lista com `bikeId`, `state`, `stateChangedAt`, `batteryLevel`, `zoneCode`, `zoneName`, `openTickets` (pesquisa e filtros feitos no browser) | Vista `v_bike_overview` (**ainda não existe**) |
+| Bikes | `GET /bikes` | Lista com `bikeId`, `state`, `stateChangedAt`, `batteryLevel`, `zoneCode`, `zoneName`, `openTickets` (pesquisa e filtros feitos no browser) | ✅ Já existe (Fleet Management). Vista `v_bike_overview` |
 | Bikes | `GET /bikes/{id}/state?role=` | Estado atual e eventos permitidos para o papel | ✅ Já existe (Fleet Management, PR #4) |
 | Bikes | `POST /bikes/{id}/transitions` | Pedir uma mudança de estado | ✅ Já existe (PR #4) |
 | Bikes | `GET /bikes/{id}/transitions` | Histórico de estados | ✅ Já existe (PR #4) |
