@@ -3,7 +3,9 @@ package pt.ua.kinetiq.fleet.lifecycle.api;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import pt.ua.kinetiq.fleet.lifecycle.domain.ActorRole;
@@ -15,6 +17,8 @@ import pt.ua.kinetiq.fleet.lifecycle.domain.TransitionNotPermittedException;
 import pt.ua.kinetiq.fleet.lifecycle.persistence.Bike;
 import pt.ua.kinetiq.fleet.lifecycle.service.BikeLifecycleService;
 import pt.ua.kinetiq.fleet.lifecycle.service.BikeNotFoundException;
+import pt.ua.kinetiq.fleet.security.SecurityConfig;
+import pt.ua.kinetiq.fleet.security.TestJwt;
 
 import java.time.Instant;
 import java.util.EnumSet;
@@ -28,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(BikeLifecycleController.class)
+@Import(SecurityConfig.class)
 class BikeLifecycleControllerTest {
 
     private static final String BIKE = "MB-2026-042";
@@ -38,6 +43,9 @@ class BikeLifecycleControllerTest {
     @MockitoBean
     private BikeLifecycleService service;
 
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
     private final BikeLifecycleStateMachine fsm = new BikeLifecycleStateMachine();
 
     @Test
@@ -46,7 +54,8 @@ class BikeLifecycleControllerTest {
         when(service.allowedEvents(BikeState.AVAILABLE, ActorRole.RIDER))
                 .thenReturn(fsm.allowedEvents(BikeState.AVAILABLE, ActorRole.RIDER));
 
-        mvc.perform(get("/bikes/{id}/state", BIKE).param("role", "RIDER"))
+        mvc.perform(get("/bikes/{id}/state", BIKE).param("role", "RIDER")
+                        .with(TestJwt.as(ActorRole.RIDER, "rider-17")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.bikeId").value(BIKE))
                 .andExpect(jsonPath("$.state").value("AVAILABLE"))
@@ -63,6 +72,7 @@ class BikeLifecycleControllerTest {
                 .thenReturn(EnumSet.of(LifecycleEvent.END_TRIP));
 
         mvc.perform(post("/bikes/{id}/transitions", BIKE)
+                        .with(TestJwt.as(ActorRole.RIDER, "rider-17"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"event": "START_TRIP", "actorRole": "RIDER", "actorId": "rider-17"}
@@ -79,6 +89,7 @@ class BikeLifecycleControllerTest {
                         fsm.allowedEvents(BikeState.IN_MAINTENANCE)));
 
         mvc.perform(post("/bikes/{id}/transitions", BIKE)
+                        .with(TestJwt.as(ActorRole.RIDER, "rider-17"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"event": "START_TRIP", "actorRole": "RIDER"}
@@ -95,6 +106,7 @@ class BikeLifecycleControllerTest {
                 .thenThrow(new TransitionNotPermittedException(BikeState.AVAILABLE, LifecycleEvent.RETIRE, ActorRole.RIDER));
 
         mvc.perform(post("/bikes/{id}/transitions", BIKE)
+                        .with(TestJwt.as(ActorRole.RIDER, "rider-17"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"event": "RETIRE", "actorRole": "RIDER"}
@@ -107,13 +119,14 @@ class BikeLifecycleControllerTest {
     void unknownBikeReturns404() throws Exception {
         when(service.getBike("MB-2026-999")).thenThrow(new BikeNotFoundException("MB-2026-999"));
 
-        mvc.perform(get("/bikes/{id}/state", "MB-2026-999"))
+        mvc.perform(get("/bikes/{id}/state", "MB-2026-999").with(TestJwt.as(ActorRole.RIDER, "rider-17")))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void missingEventReturns400() throws Exception {
         mvc.perform(post("/bikes/{id}/transitions", BIKE)
+                        .with(TestJwt.as(ActorRole.RIDER, "rider-17"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"actorRole": "RIDER"}
@@ -124,10 +137,23 @@ class BikeLifecycleControllerTest {
     @Test
     void unknownEventNameReturns400() throws Exception {
         mvc.perform(post("/bikes/{id}/transitions", BIKE)
+                        .with(TestJwt.as(ActorRole.RIDER, "rider-17"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"event": "FLY_AWAY", "actorRole": "RIDER"}
                                 """))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void requestWithoutTokenReturns401() throws Exception {
+        mvc.perform(get("/bikes/{id}/state", BIKE))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenWithoutKinetiqRoleReturns403() throws Exception {
+        mvc.perform(get("/bikes/{id}/state", BIKE).with(TestJwt.withRealmRoles("someone", "offline_access")))
+                .andExpect(status().isForbidden());
     }
 }

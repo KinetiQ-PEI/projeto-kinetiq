@@ -253,6 +253,8 @@ services:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
     expose:
       - "8081"
     environment:
@@ -260,6 +262,9 @@ services:
       DB_USER: ${POSTGRES_USER:-kinetiq}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-kinetiq}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # Issuer dos tokens é sempre localhost:8180; as chaves vêm pela rede interna
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/kinetiq
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/kinetiq/protocol/openid-connect/certs
     restart: unless-stopped
 
   # Authentication Service: http://localhost:8180 (consola de admin)
