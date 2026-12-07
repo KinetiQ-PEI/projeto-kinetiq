@@ -106,3 +106,9 @@ export function addMockOpenTicket(bikeId) {
   const bike = store.bikes.find((b) => b.bikeId === bikeId)
   if (USE_MOCKS && bike) bike.openTickets += 1
 }
+
+/** MOCK ONLY: the opposite of addMockOpenTicket, when the maintenance mock resolves a ticket. */
+export function resolveMockTicket(bikeId) {
+  const bike = store.bikes.find((b) => b.bikeId === bikeId)
+  if (USE_MOCKS && bike && bike.openTickets > 0) bike.openTickets -= 1
+}
