@@ -68,7 +68,9 @@ foram testados com o Fleet Management a correr.
 | Bikes | `POST /bikes/{id}/transitions` | Pedir uma mudança de estado | ✅ Já existe (PR #4) |
 | Bikes | `GET /bikes/{id}/transitions` | Histórico de estados | ✅ Já existe (PR #4) |
 | Live map | `GET /bikes`, `GET /zones` | Os mesmos da página Bikes, mais `latitude`/`longitude`; as zonas com a geometria (`bounds` no mock) | Vista `v_bike_overview` (já tem a posição); tabela `zones` |
-| Maintenance | `GET /maintenance-tickets` | Todos os tickets (`code`, `bikeId`, `source`, `severity`, `title`, `status`, `assignedTo`...) | Tabela `maintenance_tickets`. O nome do técnico vem do Keycloak |
+| Maintenance | `GET /maintenance-tickets` | Todos os tickets (`code`, `bikeId`, `source`, `severity`, `title`, `status`, `assignedTo`, `resolutionNotes`...) | ✅ Já existe (PR #15). O nome do técnico (`assignedToName`) fica a `null` até vir do Keycloak |
+| Maintenance | `POST /maintenance-tickets/{id}/claim` | O técnico aceita um ticket `OPEN` (`actorRole`, `actorId`) | ✅ Já existe (PR #15). 409 se outro técnico o aceitou primeiro |
+| Maintenance | `POST /maintenance-tickets/{id}/resolve` | O técnico que o aceitou resolve-o: `REPAIRED` ou `RETIRED`, com notas (até 2000 caracteres) | ✅ Já existe (PR #15). `REPAIRED`: `COMPLETE_REPAIR` se a bicicleta não tiver outro ticket por resolver; `RETIRED`: `RETIRE` (409 com a bicicleta em uso) |
 | Users & modules | `GET /users`, `GET /modules` | Utilizadores (papel, departamento, estado) e módulos da frota (ligado, quem os vê) | Keycloak + a definir |
 | Reports | `GET /reports/monthly` | KPIs do mês, viagens por dia e hora, CO₂ por departamento, padrões ML | A definir (InfluxDB, `trips.co2_saved_g`, módulo ML) |
 
@@ -116,7 +118,7 @@ As páginas **Draft** já se podem navegar, mas usam só dados falsos, são só 
 | `/` | Overview | ✅ Igual à mockup, com dados falsos |
 | `/live-map` | Live map | 📝 Draft. Desenho esquemático (sem biblioteca de mapas, ainda por escolher) + lista alternativa (RNF06); filtro de zona (`?zone=`); `?bike=<id>` destaca a bicicleta |
 | `/bikes`, `/bikes/:bikeId` | Bikes | ✅ Lista com pesquisa e filtros no URL; detalhe com estado, histórico e transições permitidas pelo papel (com confirmação) |
-| `/maintenance` | Maintenance | 📝 Draft. Fila de tickets Open / Claimed / Resolved com filtro por origem. Falta: claim, assign, resolve e o detalhe do ticket |
+| `/maintenance` | Maintenance | ✅ Fila de tickets Open / Claimed / Resolved com filtro por origem. O técnico faz claim dos tickets abertos e resolve os seus (Repaired / Retired, com notas), com confirmação; os outros papéis só veem o quadro. Falta: atribuir a outro técnico e o detalhe do ticket |
 | `/reports` | Reports | 📝 Draft. KPIs do mês, incluindo o **CO₂ poupado pela frota** (RF13, RF18, o mesmo valor e mês do mock do Overview), heatmap, CO₂ por departamento, padrões ML. Falta: filtros de período/hub/departamento e exportações |
 | `/users-modules` | Users & modules | 📝 Draft. Utilizadores com papel e filtro por papel; módulos ligados/desligados. Falta: convidar, editar e ligar/desligar módulos |
 
