@@ -67,7 +67,7 @@ foram testados com o Fleet Management a correr.
 | Bikes | `POST /bikes/{id}/transitions` | Pedir uma mudança de estado | ✅ Já existe (PR #4) |
 | Bikes | `GET /bikes/{id}/transitions` | Histórico de estados | ✅ Já existe (PR #4) |
 | Live map | `GET /bikes`, `GET /zones` | Os mesmos da página Bikes, mais `latitude`/`longitude`; as zonas com a geometria (`bounds` no mock) | Vista `v_bike_overview` (já tem a posição); tabela `zones` |
-| Maintenance | `GET /maintenance-tickets` | Todos os tickets (`code`, `bikeId`, `source`, `severity`, `title`, `status`, `assignedTo`...) | Tabela `maintenance_tickets`. **A confirmar:** `source` ainda não está no `docs/data-model.md`, e o nome do técnico vem do Keycloak |
+| Maintenance | `GET /maintenance-tickets` | Todos os tickets (`code`, `bikeId`, `source`, `severity`, `title`, `status`, `assignedTo`...) | Tabela `maintenance_tickets`. O nome do técnico vem do Keycloak |
 | Users & modules | `GET /users`, `GET /modules` | Utilizadores (papel, departamento, estado) e módulos da frota (ligado, quem os vê) | Keycloak + a definir |
 | Reports | `GET /reports/monthly` | KPIs do mês, viagens por dia e hora, CO₂ por departamento, padrões ML | A definir (InfluxDB, `trips.co2_saved_g`, módulo ML) |
 

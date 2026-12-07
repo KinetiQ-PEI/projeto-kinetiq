@@ -3,7 +3,6 @@
 // resolved ones are the repairs and retirement in the bikes' state history.
 //
 // TODO (to confirm with the backend):
-// - `source` is not in docs/data-model.md yet (it is in the SQL migration).
 // - `assignedToName`: the table only stores the Keycloak id; the API would add the name.
 
 const DAY = 24 * 60 * 60 * 1000
@@ -14,7 +13,7 @@ export function newTicket(code, bikeId, source, severity, title) {
 }
 
 function ticket(code, bikeId, source, severity, title, status, opened, extra = {}) {
-  const { assignedTo = null, assignedToName = null, claimed, resolved, resolution = null, details = null } = extra
+  const { assignedTo = null, assignedToName = null, claimed, resolved, resolution = null, resolutionNotes = null, details = null } = extra
   return {
     ticketId: `00000000-0000-4000-8000-00000000${code.slice(2)}`,
     code,
@@ -28,6 +27,7 @@ function ticket(code, bikeId, source, severity, title, status, opened, extra = {
     assignedTo,
     assignedToName,
     resolution,
+    resolutionNotes,
     openedAt: daysAgo(opened),
     claimedAt: daysAgo(claimed),
     resolvedAt: daysAgo(resolved),
