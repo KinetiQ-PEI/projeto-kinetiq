@@ -26,13 +26,11 @@ const CAN_OPEN_TICKETS = ['FLEET_OPERATOR', 'MAINTENANCE_TECHNICIAN', 'SYSTEM']
  */
 export async function createMaintenanceTicket({ bikeId, reason, alertId = null }) {
   const path = '/maintenance-tickets'
-  if (!USE_MOCKS) {
-    return postJson(path, { bikeId, alertId, reason, actorRole: currentUser.role, actorId: currentUser.id })
-  }
+  if (!USE_MOCKS) return postJson(path, { bikeId, alertId, reason })
 
   // Mock: the same rules and order as MaintenanceService.open, so the bike list agrees.
   if (!CAN_OPEN_TICKETS.includes(currentUser.role)) throw new ApiError('POST', path, 403)
-  const { state } = await getBikeState(bikeId, currentUser.role)
+  const { state } = await getBikeState(bikeId)
   if (state === 'RETIRED') throw new ApiError('POST', path, 409)
 
   // Like the backend: an alert gives the source, severity and title; otherwise the operator's reason.
@@ -44,12 +42,7 @@ export async function createMaintenanceTicket({ bikeId, reason, alertId = null }
 
   // The backend does this in one transaction: a failed transition leaves no ticket behind.
   if (state === 'AVAILABLE') {
-    await requestTransition(bikeId, {
-      event: 'SEND_TO_MAINTENANCE',
-      actorRole: currentUser.role,
-      actorId: currentUser.id,
-      reason: 'Maintenance ticket opened',
-    })
+    await requestTransition(bikeId, { event: 'SEND_TO_MAINTENANCE', reason: 'Maintenance ticket opened' })
   }
   store.push(ticket)
   addMockOpenTicket(bikeId)
@@ -59,7 +52,6 @@ export async function createMaintenanceTicket({ bikeId, reason, alertId = null }
 export const NOTES_MAX = 2000 // same limit as the API
 
 const ticketPath = (ticketId, action) => `/maintenance-tickets/${encodeURIComponent(ticketId)}/${action}`
-const actor = () => ({ actorRole: currentUser.role, actorId: currentUser.id })
 
 // Mock: only technicians claim and resolve (MaintenanceService.requireTechnician), then the ticket must exist.
 function findMockTicketFor(path, ticketId) {
@@ -72,7 +64,7 @@ function findMockTicketFor(path, ticketId) {
 /** A technician takes an OPEN ticket. 403 for other roles; 409 if someone else claimed it first. */
 export async function claimTicket(ticketId) {
   const path = ticketPath(ticketId, 'claim')
-  if (!USE_MOCKS) return postJson(path, actor())
+  if (!USE_MOCKS) return postJson(path)
 
   const ticket = findMockTicketFor(path, ticketId)
   if (ticket.status !== 'OPEN') throw new ApiError('POST', path, 409)
@@ -92,18 +84,18 @@ export async function claimTicket(ticketId) {
  */
 export async function resolveTicket(ticketId, { resolution, notes = null }) {
   const path = ticketPath(ticketId, 'resolve')
-  if (!USE_MOCKS) return postJson(path, { ...actor(), resolution, notes })
+  if (!USE_MOCKS) return postJson(path, { resolution, notes })
 
   // Mock: the same checks and order as MaintenanceService.resolve.
   const ticket = findMockTicketFor(path, ticketId)
   if (ticket.status !== 'CLAIMED') throw new ApiError('POST', path, 409)
   if (ticket.assignedTo !== currentUser.id) throw new ApiError('POST', path, 403)
-  const { state } = await getBikeState(ticket.bikeId, currentUser.role)
+  const { state } = await getBikeState(ticket.bikeId)
   if (resolution === 'RETIRED' && state === 'IN_USE') throw new ApiError('POST', path, 409)
 
   // The bike first: the backend does it all in one transaction, so a refused transition leaves the ticket as
   // it was. RETIRE from AVAILABLE is for operators only, so a technician gets 403 there, as in the backend.
-  const transition = { actorRole: currentUser.role, actorId: currentUser.id, reason: `Ticket ${ticket.code} resolved` }
+  const transition = { reason: `Ticket ${ticket.code} resolved` }
   const othersUnresolved = store.some((t) => t.bikeId === ticket.bikeId && t.ticketId !== ticketId && t.status !== 'RESOLVED')
   if (resolution === 'RETIRED') {
     await requestTransition(ticket.bikeId, { ...transition, event: 'RETIRE' })

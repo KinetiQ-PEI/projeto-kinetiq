@@ -119,6 +119,7 @@ export default function MaintenancePage() {
                           <li key={t.ticketId}>
                             <TicketCard
                               ticket={t}
+                              user={user}
                               actions={<TicketActions ticket={t} user={user} onDone={(result) => handleDone(t.ticketId, result)} />}
                             />
                           </li>

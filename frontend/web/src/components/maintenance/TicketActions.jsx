@@ -14,10 +14,10 @@ const OUTCOMES = {
 
 // After resolving, say where the bike ended up: a repair only returns it to the fleet when it has no other
 // unresolved ticket (attention point 2), so the text follows the bike's state, not the chosen outcome.
-async function resolvedText(ticket, resolution, role) {
+async function resolvedText(ticket, resolution) {
   const done = `${ticket.code} resolved as ${TICKET_RESOLUTIONS[resolution]}.`
   try {
-    const { state } = await getBikeState(ticket.bikeId, role)
+    const { state } = await getBikeState(ticket.bikeId)
     if (state === 'RETIRED') return `${done} ${ticket.bikeId} has left the fleet.`
     if (state === 'AVAILABLE') return `${done} ${ticket.bikeId} is back in the fleet (Available).`
     if (state === 'IN_MAINTENANCE') return `${done} ${ticket.bikeId} stays in maintenance: it has other unresolved tickets.`
@@ -57,7 +57,7 @@ export default function TicketActions({ ticket, user, onDone }) {
         onDone({ tone: 'success', text: `${ticket.code} claimed. It is now in the Claimed column, assigned to you.` })
       } else {
         await resolveTicket(ticket.ticketId, { resolution, notes: notes.trim() || null })
-        onDone({ tone: 'success', text: await resolvedText(ticket, resolution, user.role) })
+        onDone({ tone: 'success', text: await resolvedText(ticket, resolution) })
       }
     } catch (error) {
       const action = mode === 'claim' ? 'claim' : resolution === 'RETIRED' ? 'retire' : 'repair'
