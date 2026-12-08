@@ -141,6 +141,8 @@ O `mqtt-source-telemetry` copia para o `telemetry.device.raw`:
 - `heartbox/gps/+`, `heartbox/heart/+`, `heartbox/alerts/+`, `heartbox/sensor/+`: sensores do PECI
   (ver abaixo). O `heartbox/cam/thermal_raw` (frames binários de 3 KB) fica de fora.
 
+O `influxdb-sink-telemetry` grava o `telemetry.device.processed` no InfluxDB: ver [docs/telemetry-storage.md](docs/telemetry-storage.md).
+
 Notas sobre o connector MQTT (stream-reactor):
 
 - Não tem `connect.mqtt.client.id` de propósito. Se a config mudar com o Mosquitto em baixo, o
