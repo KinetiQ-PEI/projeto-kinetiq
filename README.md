@@ -106,6 +106,8 @@ ESP32 / simulador ──MQTT──▶ Mosquitto ──MQTT Source connector─�
                                        └──▶ telemetry.device.dlq (mensagens rejeitadas)
 ```
 
+O Telemetry Processing Service está explicado em [docs/telemetry-processing.md](docs/telemetry-processing.md).
+
 ### Tópicos Kafka
 
 Criados no arranque pelo `kafka-init` (3 partições cada):
