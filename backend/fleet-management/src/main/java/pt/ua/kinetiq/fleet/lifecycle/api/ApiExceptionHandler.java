@@ -8,10 +8,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pt.ua.kinetiq.fleet.lifecycle.domain.InvalidTransitionException;
 import pt.ua.kinetiq.fleet.lifecycle.domain.TransitionNotPermittedException;
 import pt.ua.kinetiq.fleet.lifecycle.service.BikeNotFoundException;
+import pt.ua.kinetiq.fleet.security.AmbiguousActorRoleException;
 
 /**
  * Converte as exceções em respostas JSON (RFC 9457 "problem details"):
- * 404 bicicleta não existe · 409 transição inválida ou conflito · 403 papel sem permissão.
+ * 404 bicicleta não existe · 409 transição inválida ou conflito · 403 papel sem permissão
+ * ou token sem exatamente um papel do KinetiQ. O 401 (sem token) é tratado pelo Spring Security.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -40,6 +42,14 @@ public class ApiExceptionHandler {
         problem.setProperty("currentState", e.getCurrentState());
         problem.setProperty("event", e.getEvent());
         problem.setProperty("role", e.getRole());
+        return problem;
+    }
+
+    @ExceptionHandler(AmbiguousActorRoleException.class)
+    public ProblemDetail ambiguousRole(AmbiguousActorRoleException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+        problem.setTitle("Token must carry exactly one KinetiQ role");
+        problem.setProperty("roles", e.getRoles());
         return problem;
     }
 

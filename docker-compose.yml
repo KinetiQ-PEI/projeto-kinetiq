@@ -245,8 +245,7 @@ services:
 
   # Fleet Management Service: máquina de estados do ciclo de vida (backend/fleet-management)
   #   docker compose --profile app up -d --build fleet-management
-  # A 8081 NÃO é publicada no host: o papel ainda vem no corpo do pedido (sem JWT), por isso só
-  # os outros contentores lhe chegam, por fleet-management:8081.
+  # Todos os pedidos precisam de um token do Keycloak (realm kinetiq), por isso a 8081 já pode ser publicada.
   fleet-management:
     build: ./backend/fleet-management
     profiles: [app]
@@ -255,19 +254,29 @@ services:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
-    expose:
-      - "8081"
+      keycloak:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-kinetiq}
       DB_USER: ${POSTGRES_USER:-kinetiq}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-kinetiq}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # Issuer dos tokens é sempre localhost:8180; as chaves vêm pela rede interna
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/kinetiq
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/kinetiq/protocol/openid-connect/certs
     restart: unless-stopped
 
   # Authentication Service: http://localhost:8180 (consola de admin)
+  # O realm "kinetiq" (papéis, clientes e utilizadores de teste) é importado de infra/keycloak/ no arranque.
+  # O import só acontece se o realm ainda não existir: para apanhar alterações ao ficheiro, apagar o
+  # realm na consola de admin ou fazer "docker compose down -v".
   keycloak:
     image: quay.io/keycloak/keycloak:26.4.0
-    command: start-dev
+    command: start-dev --import-realm
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
     depends_on:
       postgres:
         condition: service_healthy

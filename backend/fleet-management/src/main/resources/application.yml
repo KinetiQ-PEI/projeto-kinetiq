@@ -28,6 +28,14 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # O Keycloak emite os tokens sempre com este issuer (KC_HOSTNAME no docker-compose.yml)
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/kinetiq}
+          # Chaves públicas para validar a assinatura; dentro do compose é http://keycloak:8080/...
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/kinetiq/protocol/openid-connect/certs}
 
 kinetiq:
   topics:
