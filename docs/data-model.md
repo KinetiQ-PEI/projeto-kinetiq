@@ -4,10 +4,10 @@ Onde fica cada dado do KinetiQ, com que forma e durante quanto tempo.
 
 | Onde | O quê | Quem escreve | Retenção |
 |---|---|---|---|
-| **Kafka** (event store de curto prazo) | Todos os eventos: telemetria bruta e validada, alertas, mudanças de estado | MQTT Source, Telemetry Processing, Fleet Management | 7 dias (DLQ: 30 dias) |
+| **Kafka** (event store de curto prazo) | Todos os eventos: telemetria bruta e validada, alertas, mudanças de estado | MQTT Source, Telemetry Processing, Fleet Management (estado e regras de alerta), ML | 7 dias (DLQ: 30 dias) |
 | **InfluxDB** `telemetry` | Telemetria validada, ponto a ponto, por bicicleta | InfluxDB Sink (a partir de `telemetry.device.processed`) | 30 dias |
 | **InfluxDB** `telemetry_hourly` | Médias por hora de cada bicicleta | Task do InfluxDB, de hora a hora | 400 dias |
-| **PostgreSQL + PostGIS** | Estado atual da frota, zonas, alertas, tickets, viagens e cópia dos eventos de domínio | Fleet Management Service, JDBC Sink | Viagens: 90 dias depois do fim. Resto: enquanto a conta/bicicleta existir |
+| **PostgreSQL + PostGIS** | Estado atual da frota, zonas, alertas, tickets, viagens e cópia dos eventos de domínio | Fleet Management Service, JDBC Sink (`fleet.events.status`) | Viagens: 90 dias depois do fim. Resto: enquanto a conta/bicicleta existir |
 
 As retenções seguem o slide "What we collect and why" (GDPR). Nomes, emails e passwords ficam só no
 Keycloak: as tabelas guardam apenas o id do utilizador (pseudónimo).
@@ -20,11 +20,13 @@ flowchart LR
     TP --> DLQ[(telemetry.device.dlq)]
     K2 -->|InfluxDB Sink| I1[(InfluxDB telemetry<br/>30 dias)]
     I1 -->|task horária| I2[(InfluxDB telemetry_hourly<br/>400 dias)]
-    FM[Fleet Management] --> K3[(fleet.events.status)]
-    ML[Regras / ML] --> K4[(fleet.alerts)]
+    K2 -->|regras de alerta| FM[Fleet Management]
+    FM --> K3[(fleet.events.status)]
+    FM --> K4[(fleet.alerts)]
+    ML[ML] --> K4
     FM --> PG[(PostgreSQL + PostGIS)]
     K3 -->|JDBC Sink| PG
-    K4 -->|JDBC Sink| PG
+    K4 -->|consumidor no Fleet Management| PG
 ```
 
 ## 1. Kafka: o event store
@@ -172,7 +174,7 @@ Os connectors ficam em `infra/kafka-connect/connectors/`. O que cada um tem de f
 | Connector | Lê de | Escreve em | Notas |
 |---|---|---|---|
 | InfluxDB Sink | `telemetry.device.processed` | `bike_telemetry` no bucket `telemetry` | Escreve pela API v1: base de dados `telemetry`, utilizador `kafka-connect` (criado pelo script de setup). `bikeId` vira a tag `bike_id`; os campos de `location` e `metrics` passam a fields com os nomes da tabela da secção 2 |
-| JDBC Sink | `fleet.alerts` | tabela `alerts` | Upsert por `alert_id` |
+| Consumidor do Fleet Management (`FleetAlertsListener`) | `fleet.alerts` | tabelas `alerts` e `fleet_events` | Insert por `alert_id`, com `ON CONFLICT DO NOTHING` (reenvios não duplicam); a mensagem inteira em `fleet_events.payload` |
 | JDBC Sink | `fleet.events.status` | tabela `fleet_events` | Insert por `event_id`; o evento inteiro em `payload` |
 
 **Atenção ao JDBC Sink:** só escreve mensagens que tragam schema (Avro, JSON Schema, ou JSON com o
@@ -181,6 +183,10 @@ opções, a decidir com quem faz a pipeline:
 1. os produtores passam a enviar o envelope com schema (ou usar Schema Registry com JSON Schema);
 2. em vez do JDBC Sink, um consumidor Kafka no Fleet Management grava em `alerts` e `fleet_events`.
    Escreve pouco código e reutiliza as entidades que o serviço já tem.
+
+Para o `fleet.alerts` ficou a opção 2 (KIQ-68): o `FleetAlertsListener` do Fleet Management grava em
+`alerts` e `fleet_events`. As regras que geram os alertas também estão no Fleet Management (ver o README
+do serviço).
 
 ## 5. Como ver os dados
 
