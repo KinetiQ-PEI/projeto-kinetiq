@@ -83,7 +83,8 @@ Gerido pelo Flyway do Fleet Management Service (`backend/fleet-management/src/ma
 | `V1__bike_lifecycle.sql` | `bikes` (estado) e `bike_state_transitions` | Máquina de estados |
 | `V2__fleet_data_model.sql` | Zonas, posições, alertas, tickets, viagens, event store, vistas | Modelos de dados |
 | `V2_1__data_model_fixes.sql` | Correções da revisão: event store sem `DELETE` nem `TRUNCATE`, retenção e direito ao esquecimento, `zone_for_point`, zona proibida de exemplo | Modelos de dados |
-| `V3__...` | Colunas de registo da bicicleta (série, IMEI, modelo, hub, pool) | Endpoints de registo |
+| `V2_2__trip_end_reason.sql` | Motivo do fim da viagem e odómetro inicial | Registo de viagens |
+| `V3__bike_registration.sql` | Colunas de registo da bicicleta (número de série, IMEI, modelo, hub, quem registou) | Registo individual (KIQ-58) |
 
 ```mermaid
 erDiagram
@@ -96,11 +97,17 @@ erDiagram
     zones |o--o{ bike_positions : "está em"
     zones |o--o{ alerts : "zona violada"
     zones |o--o{ trips : "início / fim"
+    zones |o--o{ bikes : "hub da bicicleta"
 
     bikes {
         varchar bike_id PK "MB-AAAA-NNN"
         varchar state "AVAILABLE, IN_USE, IN_MAINTENANCE, RETIRED"
         timestamptz state_changed_at
+        varchar serial_number UK
+        char imei UK "15 dígitos"
+        varchar model
+        int home_zone_id FK "hub"
+        timestamptz registered_at
     }
     zones {
         int zone_id PK

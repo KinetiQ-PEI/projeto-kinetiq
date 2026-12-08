@@ -96,6 +96,40 @@ Respostas:
 Por agora, `actorRole` e `actorId` vêm no corpo do pedido. Quando o Keycloak e a API Gateway estiverem
 ligados, passam a ser lidos do token JWT.
 
+## Registo das bicicletas (KIQ-58)
+
+Pacote `registration/`. Os dados de registo ficam na tabela `bikes`, em colunas acrescentadas pela
+`V3__bike_registration.sql`. Só o `FLEET_OPERATOR` regista e edita bicicletas.
+
+| Método | Caminho | O que faz |
+|---|---|---|
+| `POST` | `/bikes` | Regista uma bicicleta. Fica `AVAILABLE`. Responde 201 com `Location: /bikes/{bikeId}` |
+| `GET` | `/bikes/{bikeId}` | Ficha da bicicleta: número de série, IMEI, modelo, hub, estado, quando e por quem foi registada |
+| `PATCH` | `/bikes/{bikeId}` | Muda o IMEI, o modelo ou o hub (só os campos enviados). O número de série não muda |
+
+| Situação | Resposta |
+|---|---|
+| Papel que não é `FLEET_OPERATOR` | 403 |
+| `bikeId`, número de série ou IMEI já registados | 409 |
+| Editar uma bicicleta `RETIRED` | 409 |
+| Hub que não existe ou não é uma zona `HUB` | 400 |
+| `bikeId` fora do formato `MB-AAAA-NNN`, IMEI sem 15 dígitos | 400 |
+| Bicicleta não registada (`GET`/`PATCH`) | 404 |
+
+```bash
+curl -i -X POST http://localhost:8081/bikes \
+  -H 'Content-Type: application/json' \
+  -d '{"bikeId": "MB-2026-006", "serialNumber": "KQ-2026-006", "imei": "356938035643809",
+       "model": "KinetiQ City e-bike", "homeHub": "STATION_HUB",
+       "actorRole": "FLEET_OPERATOR", "actorId": "op-1"}'
+
+curl http://localhost:8081/bikes/MB-2026-006
+```
+
+O IMEI e o hub podem ficar vazios no registo e ser preenchidos depois com `PATCH`. O registo não entra no
+histórico de estados (não é uma transição): fica em `registered_at` e `registered_by`. As 5 bicicletas
+do simulador recebem dados de registo de exemplo na V3.
+
 ## Tickets de manutenção e alertas (KIQ-69)
 
 | Método | Caminho | Para quê |
@@ -152,8 +186,8 @@ Os testes cobrem:
 - O contrato do evento está em `docs/schemas/bike-state-changed-schema.json`.
 - A tabela `bikes` é criada aqui só com as colunas do ciclo de vida. O resto do modelo de dados (zonas,
   posições, alertas, tickets, viagens, event store) está em `V2__fleet_data_model.sql`, explicado em
-  `docs/data-model.md`. Os endpoints de registo acrescentam as suas colunas numa migração `V3__...` e
-  criam as bicicletas com `new Bike(bikeId, agora)`, que as põe em `AVAILABLE`.
+  `docs/data-model.md`. As colunas de registo (número de série, IMEI, modelo, hub) estão em
+  `V3__bike_registration.sql`.
 - As 5 bicicletas de exemplo (`MB-2026-001` a `005`, as mesmas do simulador) estão no fim de
   `V1__bike_lifecycle.sql`. **Não apagar essas linhas:** a V1 já foi aplicada e o Flyway recusa-se a
   arrancar se uma migração aplicada mudar. Quando o registo estiver ligado, uma migração nova
