@@ -147,6 +147,14 @@ services:
       CONNECT_VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
       CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
       CONNECT_PLUGIN_PATH: /usr/share/java,/usr/share/confluent-hub-components
+      # Os JSON dos connectors leem credenciais do ambiente com ${env:NOME} (sem passwords no repo).
+      # Só estas variáveis podem ser lidas assim.
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      CONNECT_CONFIG_PROVIDERS_ENV_PARAM_ALLOWLIST_PATTERN: ^INFLUXDB_SINK_(USER|PASSWORD)$$
+      # Utilizador v1 criado por infra/influxdb/init/10-kinetiq-setup.sh (InfluxDB Sink)
+      INFLUXDB_SINK_USER: ${INFLUXDB_SINK_USER:-kafka-connect}
+      INFLUXDB_SINK_PASSWORD: ${INFLUXDB_SINK_PASSWORD:-kafka-connect-dev}
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8083/connectors"]
       interval: 10s
