@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: telemetry-processing
+  main:
+    # Só consome e produz no Kafka: não abre nenhuma porta HTTP
+    web-application-type: none
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: telemetry-processing
+      # Chave = tópico MQTT de origem; valor = bytes tal como chegaram (a HeartBox não manda JSON)
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+      # No primeiro arranque processa o que já está no raw (at-least-once: nada fica por validar)
+      auto-offset-reset: earliest
+    producer:
+      # O valor sai com os mesmos bytes que entraram, para o processed e para a DLQ
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
+      acks: all
+    listener:
+      # Uma thread por partição do telemetry.device.raw
+      concurrency: 3
+
+kinetiq:
+  topics:
+    telemetry-raw: ${KINETIQ_TOPIC_TELEMETRY_RAW:telemetry.device.raw}
+    telemetry-processed: ${KINETIQ_TOPIC_TELEMETRY_PROCESSED:telemetry.device.processed}
+    telemetry-dlq: ${KINETIQ_TOPIC_TELEMETRY_DLQ:telemetry.device.dlq}
+  telemetry:
+    # Só as chaves com este prefixo são validadas; as outras (ex.: heartbox/...) são ignoradas
+    bike-key-prefix: ${KINETIQ_TELEMETRY_BIKE_KEY_PREFIX:kinetiq/bikes/}
