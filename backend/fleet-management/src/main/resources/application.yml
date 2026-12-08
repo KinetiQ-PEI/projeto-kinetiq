@@ -25,6 +25,11 @@ spring:
       properties:
         # O JSON sai limpo, sem cabeçalhos de tipo Java (consumidores em Python/Node também o leem)
         spring.json.add.type.headers: false
+    consumer:
+      # Os listeners recebem o JSON como texto e leem-no com o ObjectMapper (mensagens inválidas são ignoradas)
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
   mvc:
     problemdetails:
       enabled: true
@@ -32,3 +37,4 @@ spring:
 kinetiq:
   topics:
     fleet-status: ${KINETIQ_TOPIC_FLEET_STATUS:fleet.events.status}
+    telemetry-processed: ${KINETIQ_TOPIC_TELEMETRY_PROCESSED:telemetry.device.processed}
