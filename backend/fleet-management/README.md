@@ -130,6 +130,23 @@ O IMEI e o hub podem ficar vazios no registo e ser preenchidos depois com `PATCH
 histórico de estados (não é uma transição): fica em `registered_at` e `registered_by`. As 5 bicicletas
 do simulador recebem dados de registo de exemplo na V3.
 
+**Simulador e bicicletas registadas.** A telemetria, os alertas, as posições e as viagens só são gravados
+para bicicletas que existem na tabela `bikes`. A V3 só tem as 5 do simulador por omissão
+(`MB-2026-001` a `005`). Com `SIM_BIKE_COUNT` maior, registar primeiro as que faltam, por exemplo
+para 10 bicicletas:
+
+```bash
+for n in 006 007 008 009 010; do
+  curl -s -o /dev/null -w "MB-2026-$n %{http_code}\n" -X POST http://localhost:8081/bikes \
+    -H 'Content-Type: application/json' \
+    -d "{\"bikeId\": \"MB-2026-$n\", \"serialNumber\": \"KQ-2026-$n\", \"model\": \"KinetiQ City e-bike\",
+         \"homeHub\": \"LIBRARY_HUB\", \"actorRole\": \"FLEET_OPERATOR\", \"actorId\": \"setup\"}"
+done
+```
+
+O ano dos IDs do simulador (`SIM_BIKE_YEAR`) está fixo em 2026 no `docker-compose.yml`, para não mudar
+sozinho a 1 de janeiro.
+
 ## Tickets de manutenção e alertas (KIQ-69)
 
 | Método | Caminho | Para quê |

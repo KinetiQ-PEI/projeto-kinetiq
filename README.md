@@ -70,7 +70,7 @@ Configurar no `.env` da raiz ou nas variáveis de ambiente; exemplos em
 | `MQTT_PORT` | `1883` | Porta MQTT TCP, sem TLS |
 | `SIM_BIKE_COUNT` | `5` | Número de bicicletas (5–999) |
 | `SIM_INTERVAL_SECONDS` | `2` | Intervalo entre mensagens de cada bicicleta |
-| `SIM_BIKE_YEAR` | Ano UTC atual | Ano dos IDs `MB-AAAA-NNN` |
+| `SIM_BIKE_YEAR` | `2026` no Compose; ano UTC atual em Python local | Ano dos IDs `MB-AAAA-NNN`. Tem de bater com as bicicletas registadas na BD |
 | `SIM_SEED` | Aleatória | Semente opcional para reproduzir os movimentos |
 | `MQTT_TIMEOUT_SECONDS` | `10` | Limite de espera de ligação ou confirmação |
 | `MQTT_TOPIC_TEMPLATE` | `kinetiq/bikes/{bike_id}/telemetry` | Tópico; deve conter `{bike_id}` uma vez |
