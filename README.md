@@ -249,6 +249,11 @@ docker compose exec mosquitto mosquitto_pub -t kinetiq/bikes/MB-2026-042/telemet
 # ...ou como se fosse a HeartBox
 docker compose exec mosquitto mosquitto_pub -t heartbox/heart/bpm -m 72
 ```
+
+A mensagem da bicicleta acima está incompleta: chega ao `telemetry.device.raw`, mas o Telemetry Processing
+envia-a para a DLQ. Para ver uma mensagem chegar ao `telemetry.device.processed`, usar o simulador
+(ver [docs/telemetry-processing.md](docs/telemetry-processing.md)).
+
 ### Validar o pipeline de ingestão
 
 O [tools/validate_ingestion.py](tools/validate_ingestion.py) lê o `telemetry.device.raw` e verifica os
