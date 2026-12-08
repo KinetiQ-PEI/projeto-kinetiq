@@ -11,8 +11,9 @@ spring:
       # Chave = tópico MQTT de origem; valor = bytes tal como chegaram (a HeartBox não manda JSON)
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
-      # No primeiro arranque processa o que já está no raw (at-least-once: nada fica por validar)
-      auto-offset-reset: earliest
+      # No primeiro arranque começa nas mensagens novas: a telemetria antiga não interessa e geraria
+      # alertas de situações que já passaram. Depois retoma sempre onde ficou (nada se perde num reinício).
+      auto-offset-reset: latest
     producer:
       # O valor sai com os mesmos bytes que entraram, para o processed e para a DLQ
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
