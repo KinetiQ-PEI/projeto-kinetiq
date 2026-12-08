@@ -55,7 +55,6 @@ export const TRANSITIONS = [
   { from: 'AVAILABLE', event: 'START_TRIP', to: 'IN_USE', roles: ['RIDER', 'SYSTEM'] },
   { from: 'IN_USE', event: 'END_TRIP', to: 'AVAILABLE', roles: ['RIDER', 'SYSTEM'] },
   { from: 'AVAILABLE', event: 'SEND_TO_MAINTENANCE', to: 'IN_MAINTENANCE', roles: ['SYSTEM', 'FLEET_OPERATOR', 'MAINTENANCE_TECHNICIAN'] },
-  { from: 'IN_USE', event: 'SEND_TO_MAINTENANCE', to: 'IN_MAINTENANCE', roles: ['SYSTEM', 'FLEET_OPERATOR'] },
   { from: 'IN_MAINTENANCE', event: 'COMPLETE_REPAIR', to: 'AVAILABLE', roles: ['MAINTENANCE_TECHNICIAN'] },
   { from: 'AVAILABLE', event: 'RETIRE', to: 'RETIRED', roles: ['FLEET_OPERATOR'] },
   { from: 'IN_MAINTENANCE', event: 'RETIRE', to: 'RETIRED', roles: ['FLEET_OPERATOR', 'MAINTENANCE_TECHNICIAN'] },

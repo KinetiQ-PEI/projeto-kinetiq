@@ -64,6 +64,11 @@
   font-size: 13px;
 }
 
+/* "No tickets." sits on the grey column: the subtle text colour keeps it at ≥ 4.5:1 (WCAG 1.4.3). */
+.maintenance__column .table-empty {
+  color: var(--color-text-subtle);
+}
+
 .maintenance__list {
   display: flex;
   flex-direction: column;
@@ -121,4 +126,87 @@
   color: var(--color-text-strong);
   font-size: 12px;
   font-weight: 600;
+}
+
+/* Read-only note for roles that cannot claim or resolve tickets. */
+.maintenance__note {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  font-size: 13.5px;
+  color: var(--color-text-strong);
+}
+
+/* Result of a claim or resolve, announced to screen readers. */
+.maintenance__feedback {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.maintenance__feedback.is-success {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.maintenance__feedback.is-error {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.maintenance__board:focus {
+  outline: none;
+}
+
+.ticket-card__notes-label {
+  font-weight: 600;
+}
+
+.ticket-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Resolve dialog: outcome (radio buttons with their consequence) and notes. */
+.ticket-resolve__outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.ticket-resolve__outcome legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.ticket-resolve__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.ticket-resolve__option input {
+  margin-top: 4px;
+  accent-color: var(--color-primary);
+}
+
+.ticket-resolve__hint {
+  display: block;
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+.ticket-resolve__notes {
+  border-radius: 12px;
+  resize: vertical;
 }

@@ -1,14 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import PageHeader from '../components/PageHeader.jsx'
-import DraftNotice from '../components/DraftNotice.jsx'
 import DataState from '../components/DataState.jsx'
 import StatCard from '../components/StatCard.jsx'
 import SegmentedControl from '../components/SegmentedControl.jsx'
 import TicketCard from '../components/maintenance/TicketCard.jsx'
+import TicketActions from '../components/maintenance/TicketActions.jsx'
 import useAsync from '../hooks/useAsync.js'
 import { SEVERITY_ORDER } from '../data/alerts.js'
 import { TICKET_SOURCES, TICKET_STATUS, TICKET_STATUS_ORDER } from '../data/maintenance.js'
+import { can } from '../data/permissions.js'
 import { listTickets } from '../services/maintenanceService.js'
+import { currentUser } from '../services/session.js'
 import './MaintenancePage.css'
 
 const ALL = 'all'
@@ -17,18 +19,42 @@ const SOURCE_OPTIONS = [
   ...Object.entries(TICKET_SOURCES).map(([value, label]) => ({ value, label })),
 ]
 
-// Unresolved: most serious first, then newest. Resolved: most recently resolved first.
+// By column first (only resolved tickets have resolvedAt). Unresolved: most serious first, then newest.
+// Resolved: most recently resolved first.
 function byPriority(a, b) {
+  const column = TICKET_STATUS_ORDER.indexOf(a.status) - TICKET_STATUS_ORDER.indexOf(b.status)
+  if (column) return column
   if (a.status === 'RESOLVED') return b.resolvedAt.localeCompare(a.resolvedAt)
   const severity = SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity)
   return severity || b.openedAt.localeCompare(a.openedAt)
 }
 
 // Mockup: maintenance.html · Requirements: RF07, RF08, RF11 · UC05–UC07 (technician's ticket queue)
-// DRAFT: read-only. Claim, assign and resolve come later.
+// Technicians claim OPEN tickets and resolve the ones they claimed; other roles see the board read-only.
 export default function MaintenancePage() {
+  const user = currentUser
   const { status, data: tickets, reload } = useAsync(listTickets)
   const [source, setSource] = useState(ALL)
+  const [feedback, setFeedback] = useState(null) // { tone: 'success' | 'error', text }
+  const focusTicketId = useRef(null)
+  const readOnly = !can(user, 'tickets:claim') && !can(user, 'tickets:resolve')
+
+  // WCAG 2.4.3: after a claim or resolve the ticket moves to another column and its button is gone, so once
+  // the list has reloaded, focus goes to the ticket's title (or to the board if it is no longer shown).
+  useEffect(() => {
+    const ticketId = focusTicketId.current
+    if (!ticketId || status !== 'success') return
+    focusTicketId.current = null
+    const title = document.querySelector(`[data-ticket-id="${CSS.escape(ticketId)}"]`)
+    ;(title ?? document.getElementById('tickets-board'))?.focus()
+  }, [status, tickets])
+
+  // Success or failure, the list is reloaded: a 409 means someone else changed the ticket or the bike.
+  function handleDone(ticketId, result) {
+    setFeedback(result)
+    focusTicketId.current = ticketId
+    reload()
+  }
 
   const all = tickets ?? []
   const visible = all.filter((t) => source === ALL || t.source === source).sort(byPriority)
@@ -43,7 +69,6 @@ export default function MaintenancePage() {
         title="Maintenance"
         subtitle="Tickets opened by alert rules, the ML anomaly module, riders and operators"
       />
-      <DraftNotice />
 
       <DataState status={status} hasData={Boolean(tickets)} onRetry={reload}>
         {tickets && (
@@ -66,7 +91,16 @@ export default function MaintenancePage() {
               </p>
             </div>
 
-            <div className="maintenance__board">
+            {readOnly && (
+              <p className="maintenance__note" role="note">
+                Only maintenance technicians can claim and resolve tickets.
+              </p>
+            )}
+            <p role="status" className={feedback ? `maintenance__feedback is-${feedback.tone}` : 'sr-only'}>
+              {feedback?.text}
+            </p>
+
+            <div id="tickets-board" className="maintenance__board" tabIndex={-1} aria-label="Ticket board">
               {TICKET_STATUS_ORDER.map((s) => {
                 const column = visible.filter((t) => t.status === s)
                 return (
@@ -83,7 +117,10 @@ export default function MaintenancePage() {
                       <ul className="maintenance__list">
                         {column.map((t) => (
                           <li key={t.ticketId}>
-                            <TicketCard ticket={t} />
+                            <TicketCard
+                              ticket={t}
+                              actions={<TicketActions ticket={t} user={user} onDone={(result) => handleDone(t.ticketId, result)} />}
+                            />
                           </li>
                         ))}
                       </ul>

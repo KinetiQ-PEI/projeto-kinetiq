@@ -59,8 +59,9 @@ export default function OverviewPage() {
 
   const handleCreateTicket = useCallback(
     async (alert) => {
-      await createMaintenanceTicket({ alertId: alert.alertId, bikeId: alert.bikeId, reason: alert.details })
+      const ticket = await createMaintenanceTicket({ alertId: alert.alertId, bikeId: alert.bikeId, reason: alert.details })
       reload()
+      return ticket
     },
     [reload],
   )

@@ -8,8 +8,7 @@ export const TICKET_STATUS = {
 // Board order: waiting for a technician, being repaired, done.
 export const TICKET_STATUS_ORDER = ['OPEN', 'CLAIMED', 'RESOLVED']
 
-// Who or what opened the ticket. TODO (to confirm with the backend): `source` is in the SQL migration
-// but not yet in docs/data-model.md.
+// Who or what opened the ticket (maintenance_tickets.source).
 export const TICKET_SOURCES = {
   ML_ANOMALY: 'ML anomaly',
   RULE: 'Rule',

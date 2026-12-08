@@ -10,10 +10,26 @@ import { eventLabel } from '../../data/lifecycle.js'
 import { timeAgo } from '../../utils/format.js'
 import './BikeDetail.css'
 
-function nextStepText(state, allowedEvents) {
-  if (state === 'RETIRED') return 'Retired is final: no further changes are possible.'
-  if (allowedEvents.length === 0) return 'Your role cannot change the state of this bike.'
-  return `Allowed next: ${allowedEvents.map(eventLabel).join(', ')}.`
+// Repairs are completed through the maintenance ticket (Maintenance page), so the bike only goes back to the
+// fleet when none of its tickets is still open. COMPLETE_REPAIR is left out of the buttons and of the text
+// here; the history still shows it (data/lifecycle.js).
+const REPAIR_EVENT = 'COMPLETE_REPAIR'
+
+function NextStep({ state, allowedEvents, repairOnTicket }) {
+  let text
+  if (state === 'RETIRED') text = 'Retired is final: no further changes are possible.'
+  else if (allowedEvents.length > 0) text = `Allowed next: ${allowedEvents.map(eventLabel).join(', ')}.`
+  else if (!repairOnTicket) text = 'Your role cannot change the state of this bike.'
+  return (
+    <p className="bike-detail__next">
+      {text}
+      {repairOnTicket && (
+        <>
+          {text && ' '}Repairs are completed from the ticket, on the <Link to="/maintenance">Maintenance page</Link>.
+        </>
+      )}
+    </p>
+  )
 }
 
 // Detail panel of one bike (RF06, RF07): current state, what can happen next for this role, history
@@ -25,7 +41,10 @@ export default function BikeDetail({ bikeId, user, summary, closeTo, onChanged }
     [bikeId, user.role],
   )
   const { status, data, error, reload } = useAsync(load)
-  const [bike, history] = data ?? []
+  const [loadedBike, history] = data ?? []
+  // The API offers COMPLETE_REPAIR to a technician on a bike in maintenance: point to the ticket instead.
+  const repairOnTicket = Boolean(loadedBike?.allowedEvents.includes(REPAIR_EVENT))
+  const bike = loadedBike && { ...loadedBike, allowedEvents: loadedBike.allowedEvents.filter((e) => e !== REPAIR_EVENT) }
   const [feedback, setFeedback] = useState(null) // { tone: 'success' | 'error', text }
   const [focusRequest, setFocusRequest] = useState(null)
   const titleRef = useRef(null)
@@ -140,7 +159,7 @@ export default function BikeDetail({ bikeId, user, summary, closeTo, onChanged }
                 </li>
               ))}
             </ol>
-            <p className="bike-detail__next">{nextStepText(bike.state, bike.allowedEvents)}</p>
+            <NextStep state={bike.state} allowedEvents={bike.allowedEvents} repairOnTicket={repairOnTicket} />
           </div>
 
           <BikeActions
