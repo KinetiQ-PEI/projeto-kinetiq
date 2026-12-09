@@ -62,7 +62,8 @@ PKCE S256). Não há página de login nossa. O `keycloak-js` é inicializado ant
 
 Configuração no `.env` (valores por omissão em `.env.example`): `VITE_KEYCLOAK_URL`
 (`http://localhost:8180`), `VITE_KEYCLOAK_REALM` (`kinetiq`) e `VITE_KEYCLOAK_CLIENT_ID` (`kinetiq-web`).
-A app tem de correr em `http://localhost:5173` (o redirect permitido no cliente `kinetiq-web`).
+A app tem de correr em `http://localhost:5173`: o cliente `kinetiq-web` só aceita esse endereço no redirect e
+no logout, por isso o login não funciona com `npm run preview` (porta 4173).
 
 Utilizadores de teste do realm (password = username, ver `infra/keycloak/kinetiq-realm.json`):
 
