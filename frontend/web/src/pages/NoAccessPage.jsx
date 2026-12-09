@@ -4,7 +4,7 @@ import { ACTOR_ROLES } from '../data/lifecycle.js'
 import { signOut } from '../services/auth.js'
 
 // Shown instead of the pages to a signed-in user who may not use the dashboard: a rider (they use the mobile
-// app), or a token with no KinetiQ role or more than one (the API would refuse every request with 403).
+// app), or any other token without a staff role (SYSTEM, no KinetiQ role, or more than one).
 export default function NoAccessPage({ user }) {
   const roleLabel = ACTOR_ROLES[user.role]
 
@@ -17,7 +17,7 @@ export default function NoAccessPage({ user }) {
       <p>
         {user.role === 'RIDER'
           ? 'The dashboard is for fleet operators, maintenance technicians and fleet analysts. Riders use the KinetiQ mobile app.'
-          : 'Your account needs exactly one of these roles: Fleet operator, Technician or Fleet analyst. Ask an administrator to set it.'}
+          : 'Your account does not have access to the dashboard.'}
       </p>
       <button type="button" className="button button--primary" onClick={() => signOut()}>
         <LogOut size={16} aria-hidden="true" />
