@@ -57,7 +57,7 @@ export default function KpiGrid({ summary, kpis }) {
 
       <KpiTile label="Active trips" resource={kpis} what="the active trips">
         {({ activeTrips, activeTripsDeltaVsYesterday: delta }, notice) => {
-          const up = delta >= 0
+          const up = delta > 0
           return (
             <StatCard
               label="Active trips"
@@ -66,10 +66,15 @@ export default function KpiGrid({ summary, kpis }) {
                 <>
                   {/* Utilization needs the summary: left out while it is not loaded. */}
                   {byStatus && `${percent(byStatus.IN_USE, activeFleet)}% utilization · `}
-                  <span className={up ? 'stat-card__delta--up' : 'stat-card__delta--down'}>
-                    <span aria-hidden="true">{up ? '▲' : '▼'}</span>
-                    <span className="sr-only">{up ? 'Up' : 'Down'}</span> {Math.abs(delta)} vs. yesterday
-                  </span>
+                  {/* No change: no arrow, and the hint's neutral colour. */}
+                  {delta === 0 ? (
+                    'Same as yesterday'
+                  ) : (
+                    <span className={up ? 'stat-card__delta--up' : 'stat-card__delta--down'}>
+                      <span aria-hidden="true">{up ? '▲' : '▼'}</span>
+                      <span className="sr-only">{up ? 'Up' : 'Down'}</span> {Math.abs(delta)} vs. yesterday
+                    </span>
+                  )}
                 </>
               }
               notice={notice}
