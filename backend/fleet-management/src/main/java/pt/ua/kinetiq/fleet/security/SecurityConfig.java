@@ -21,6 +21,7 @@ import java.util.Arrays;
  *   <li>Token sem nenhum papel do KinetiQ → 403.</li>
  *   <li>Dashboard (lista da frota, histórico, métricas, zonas, alertas e tickets): só staff;
  *       um rider recebe 403.</li>
+ *   <li>Registo de bicicletas: registar e editar só o operador; a ficha (com IMEI) só staff.</li>
  *   <li>Reportar avaria: só o rider. Abrir, aceitar e resolver tickets: o serviço de manutenção
  *       verifica o papel.</li>
  *   <li>O que cada papel pode fazer a uma bicicleta continua a ser decidido pela máquina de estados.</li>
@@ -59,6 +60,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/bikes", "/bikes/*/transitions",
                                 "/fleet/**", "/zones", "/zones/**",
                                 "/alerts", "/maintenance-tickets", "/maintenance-tickets/**").hasAnyRole(STAFF_ROLES)
+                        // Registo de bicicletas (KIQ-58): a ficha tem o IMEI e quem registou, por isso só staff
+                        .requestMatchers(HttpMethod.GET, "/bikes/*").hasAnyRole(STAFF_ROLES)
+                        .requestMatchers(HttpMethod.POST, "/bikes").hasRole(ActorRole.FLEET_OPERATOR.name())
+                        .requestMatchers(HttpMethod.PATCH, "/bikes/*").hasRole(ActorRole.FLEET_OPERATOR.name())
                         .requestMatchers(HttpMethod.POST, "/alerts/*/acknowledge").hasAnyRole(OPERATIONS_ROLES)
                         .requestMatchers(HttpMethod.POST, "/bikes/*/breakdown").hasRole(ActorRole.RIDER.name())
                         // Estado de uma bicicleta e pedidos de transição: todos os papéis;
