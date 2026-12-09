@@ -20,12 +20,13 @@ O connector é o InfluxDB Sink da Confluent. Escreve pela API v1 com o utilizado
 `INFLUXDB_SINK_PASSWORD` (`${env:...}` no connector).
 
 O connector só cria tags a partir de um campo `tags`, que tem de ser um mapa, e ignora campos dentro
-de outros objetos. Por isso a mensagem passa por três SMTs antes de ser escrita:
+de outros objetos. Por isso a mensagem passa por quatro SMTs antes de ser escrita:
 
 | SMT | O que faz |
 |---|---|
 | `Flatten` (Kafka) | `location.latitude` → `location_latitude`, etc. |
 | `ReplaceField` (Kafka) | fica só com os campos que interessam e dá-lhes os nomes finais (`speed_kmh`, `battery_level`...) |
+| `Cast` (Kafka) | números decimais passam a float e a bateria a inteiro (ver abaixo) |
 | `FieldToTag` (nossa, [infra/kafka-connect/transforms/](../infra/kafka-connect/transforms/)) | `bikeId` → `tags.bike_id` |
 
 Sem a tag `bike_id`, as bicicletas ficavam todas na mesma série: as médias por hora misturavam-nas, e
@@ -114,8 +115,9 @@ Sem Docker, são saltados.
   máximo menos o mínimo do odómetro na hora, por isso a hora em que houve um reinício fica com uma
   distância errada, tal como o `distance_km` de uma viagem nessa altura. Com bicicletas reais isto não
   acontece. A analítica (KIQ-53) deve ter isto em conta enquanto se usar o simulador.
-- **Tipos no InfluxDB:** cada field fica com o tipo da primeira escrita. O simulador manda sempre
-  decimais (`0.0`, nunca `0`), mas um dispositivo que mande `"speed": 0` faria o InfluxDB recusar a
-  escrita (conflito integer/float).
+- **Tipos no InfluxDB:** cada field fica com o tipo da primeira escrita, e um tipo diferente é
+  recusado (conflito integer/float). Por isso a SMT `Cast` converte sempre `latitude`, `longitude`,
+  `speed_kmh` e `odometer_km` para float e `battery_level` para inteiro: um `"speed": 0` entra como
+  `0.0`. Uma bateria com decimais (`87.5`) é truncada para `87`, mas o schema já diz que é um inteiro.
 - **Só bicicletas registadas** têm linha em `bike_positions` (chave estrangeira para `bikes`). No
   InfluxDB entram todas.
