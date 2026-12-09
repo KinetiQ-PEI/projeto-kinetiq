@@ -4,11 +4,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import pt.ua.kinetiq.fleet.lifecycle.domain.ActorRole;
-
 /**
- * Corpos dos pedidos de registo. Como nas transições, o papel e o id de quem pede vêm no corpo
- * até o Keycloak estar ligado (KIQ-70); depois passam a ser lidos do token.
+ * Corpos dos pedidos de registo. Quem pede (papel e id) vem do token do Keycloak, não do corpo
+ * (ver AuthenticatedActor); um {@code actorRole} no corpo é ignorado.
  */
 public final class RegistrationRequests {
 
@@ -26,9 +24,7 @@ public final class RegistrationRequests {
             @NotNull @Pattern(regexp = SERIAL) String serialNumber,
             @Pattern(regexp = IMEI) String imei,
             @NotBlank @Size(max = 64) String model,
-            @Pattern(regexp = ZONE_CODE) String homeHub,
-            @NotNull ActorRole actorRole,
-            @Size(max = 64) String actorId
+            @Pattern(regexp = ZONE_CODE) String homeHub
     ) {
     }
 
@@ -36,9 +32,7 @@ public final class RegistrationRequests {
     public record UpdateBike(
             @Pattern(regexp = IMEI) String imei,
             @Size(min = 1, max = 64) String model,
-            @Pattern(regexp = ZONE_CODE) String homeHub,
-            @NotNull ActorRole actorRole,
-            @Size(max = 64) String actorId
+            @Pattern(regexp = ZONE_CODE) String homeHub
     ) {
     }
 }
