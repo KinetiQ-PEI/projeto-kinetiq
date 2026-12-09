@@ -218,11 +218,17 @@ Requisitos: Java 21 e Maven 3.9+.
 
 ```bash
 mvn test                  # testes (não precisam de Docker, base de dados, Kafka nem Keycloak)
+mvn verify                # + testes de integração *IT.java (PostgreSQL/PostGIS num contentor; precisa de Docker)
 docker compose up -d      # na raiz do repositório: Postgres + Kafka + Keycloak
 mvn spring-boot:run       # arranca em http://localhost:8081
 ```
 
 Os testes cobrem:
+- **Invariantes de negócio (KIQ-51, `BusinessInvariantsIT`):** contra um PostgreSQL real com as migrações.
+  Os fluxos (viagem, viagem com ticket aberto, avaria) deixam a vista `v_invariant_violations` vazia; um
+  `START_TRIP` que falha a meio não deixa nada gravado; dois riders a tirar a mesma bicicleta ao mesmo
+  tempo, só um consegue; e a BD recusa escritas diretas que partam as regras da V4
+  (ver `docs/data-model.md`, "Invariantes de negócio").
 - **Máquina de estados:** as 100 combinações possíveis (4 estados × 5 eventos × 5 papéis), comparadas com
   uma especificação escrita à parte. Também confirmam que `RETIRED` é final e que todos os estados são alcançáveis.
 - **Serviço:** uma transição válida grava o estado, o histórico e o evento. Uma inválida ou sem permissão não altera nada.
