@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
-import pt.ua.kinetiq.fleet.lifecycle.domain.ActorRole;
 import pt.ua.kinetiq.fleet.lifecycle.domain.BikeState;
 import pt.ua.kinetiq.fleet.lifecycle.service.BikeNotFoundException;
 
@@ -43,8 +42,12 @@ class BikeRegistrationServiceTest {
         when(bikes.hubId("CAMPUS_AVEIRO")).thenReturn(Optional.empty());
     }
 
-    private static RegistrationRequests.RegisterBike register(ActorRole role, String imei, String hub) {
-        return new RegistrationRequests.RegisterBike(BIKE, "kq-2026-042", imei, " KinetiQ City ", hub, role, "op-1");
+    private static RegistrationRequests.RegisterBike register(String imei, String hub) {
+        return new RegistrationRequests.RegisterBike(BIKE, "kq-2026-042", imei, " KinetiQ City ", hub);
+    }
+
+    private static RegistrationRequests.UpdateBike update(String model, String hub) {
+        return new RegistrationRequests.UpdateBike(null, model, hub);
     }
 
     private static BikeRegistration registered(BikeState state) {
@@ -60,7 +63,7 @@ class BikeRegistrationServiceTest {
     void operatorRegistersABike() {
         when(bikes.findById(BIKE)).thenReturn(Optional.of(registered(BikeState.AVAILABLE)));
 
-        BikeRegistration bike = service.register(register(FLEET_OPERATOR, IMEI, "LIBRARY_HUB"));
+        BikeRegistration bike = service.register(register(IMEI, "LIBRARY_HUB"), FLEET_OPERATOR, "op-1");
 
         // O número de série é guardado em maiúsculas e o modelo sem espaços à volta.
         verify(bikes).insert(BIKE, "KQ-2026-042", IMEI, "KinetiQ City", 3, "op-1", NOW);
@@ -71,14 +74,14 @@ class BikeRegistrationServiceTest {
     void imeiAndHubCanBeLeftForLater() {
         when(bikes.findById(BIKE)).thenReturn(Optional.of(registered(BikeState.AVAILABLE)));
 
-        service.register(register(FLEET_OPERATOR, null, null));
+        service.register(register(null, null), FLEET_OPERATOR, "op-1");
 
         verify(bikes).insert(BIKE, "KQ-2026-042", null, "KinetiQ City", null, "op-1", NOW);
     }
 
     @Test
     void onlyTheOperatorRegistersBikes() {
-        assertThatThrownBy(() -> service.register(register(MAINTENANCE_TECHNICIAN, IMEI, "LIBRARY_HUB")))
+        assertThatThrownBy(() -> service.register(register(IMEI, "LIBRARY_HUB"), MAINTENANCE_TECHNICIAN, "tech-1"))
                 .satisfies(e -> assertThat(status(e)).isEqualTo(HttpStatus.FORBIDDEN));
         verify(bikes, never()).insert(any(), any(), any(), any(), any(), any(), any());
     }
@@ -87,7 +90,7 @@ class BikeRegistrationServiceTest {
     void aBikeIdCannotBeRegisteredTwice() {
         when(bikes.exists(BIKE)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.register(register(FLEET_OPERATOR, IMEI, "LIBRARY_HUB")))
+        assertThatThrownBy(() -> service.register(register(IMEI, "LIBRARY_HUB"), FLEET_OPERATOR, "op-1"))
                 .satisfies(e -> assertThat(status(e)).isEqualTo(HttpStatus.CONFLICT));
     }
 
@@ -95,7 +98,7 @@ class BikeRegistrationServiceTest {
     void aSerialNumberCannotBeRegisteredTwice() {
         when(bikes.serialNumberTaken("KQ-2026-042")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.register(register(FLEET_OPERATOR, IMEI, "LIBRARY_HUB")))
+        assertThatThrownBy(() -> service.register(register(IMEI, "LIBRARY_HUB"), FLEET_OPERATOR, "op-1"))
                 .satisfies(e -> assertThat(status(e)).isEqualTo(HttpStatus.CONFLICT));
     }
 
@@ -103,7 +106,7 @@ class BikeRegistrationServiceTest {
     void anImeiBelongsToOneBikeOnly() {
         when(bikes.imeiTaken(IMEI, BIKE)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.register(register(FLEET_OPERATOR, IMEI, "LIBRARY_HUB")))
+        assertThatThrownBy(() -> service.register(register(IMEI, "LIBRARY_HUB"), FLEET_OPERATOR, "op-1"))
                 .satisfies(e -> assertThat(status(e)).isEqualTo(HttpStatus.CONFLICT));
     }
 
@@ -112,13 +115,13 @@ class BikeRegistrationServiceTest {
         doThrow(new DuplicateKeyException("bikes_pkey")).when(bikes)
                 .insert(anyString(), anyString(), any(), anyString(), any(), any(), any());
 
-        assertThatThrownBy(() -> service.register(register(FLEET_OPERATOR, IMEI, "LIBRARY_HUB")))
+        assertThatThrownBy(() -> service.register(register(IMEI, "LIBRARY_HUB"), FLEET_OPERATOR, "op-1"))
                 .satisfies(e -> assertThat(status(e)).isEqualTo(HttpStatus.CONFLICT));
     }
 
     @Test
     void theHomeHubMustBeAHub() {
-        assertThatThrownBy(() -> service.register(register(FLEET_OPERATOR, IMEI, "CAMPUS_AVEIRO")))
+        assertThatThrownBy(() -> service.register(register(IMEI, "CAMPUS_AVEIRO"), FLEET_OPERATOR, "op-1"))
                 .satisfies(e -> assertThat(status(e)).isEqualTo(HttpStatus.BAD_REQUEST));
     }
 
@@ -133,7 +136,7 @@ class BikeRegistrationServiceTest {
     void operatorChangesTheHub() {
         when(bikes.findById(BIKE)).thenReturn(Optional.of(registered(BikeState.IN_USE)));
 
-        service.update(BIKE, new RegistrationRequests.UpdateBike(null, null, "LIBRARY_HUB", FLEET_OPERATOR, "op-1"));
+        service.update(BIKE, update(null, "LIBRARY_HUB"), FLEET_OPERATOR);
 
         verify(bikes).update(BIKE, null, null, 3);
     }
@@ -142,9 +145,15 @@ class BikeRegistrationServiceTest {
     void aRetiredBikeCannotBeEdited() {
         when(bikes.findById(BIKE)).thenReturn(Optional.of(registered(BikeState.RETIRED)));
 
-        assertThatThrownBy(() -> service.update(BIKE,
-                new RegistrationRequests.UpdateBike(null, "New model", null, FLEET_OPERATOR, "op-1")))
+        assertThatThrownBy(() -> service.update(BIKE, update("New model", null), FLEET_OPERATOR))
                 .satisfies(e -> assertThat(status(e)).isEqualTo(HttpStatus.CONFLICT));
+        verify(bikes, never()).update(any(), any(), any(), any());
+    }
+
+    @Test
+    void onlyTheOperatorEditsBikes() {
+        assertThatThrownBy(() -> service.update(BIKE, update("New model", null), MAINTENANCE_TECHNICIAN))
+                .satisfies(e -> assertThat(status(e)).isEqualTo(HttpStatus.FORBIDDEN));
         verify(bikes, never()).update(any(), any(), any(), any());
     }
 
@@ -152,8 +161,7 @@ class BikeRegistrationServiceTest {
     void editingAnUnknownBikeIsNotFound() {
         when(bikes.findById(BIKE)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.update(BIKE,
-                new RegistrationRequests.UpdateBike(null, "New model", null, FLEET_OPERATOR, "op-1")))
+        assertThatThrownBy(() -> service.update(BIKE, update("New model", null), FLEET_OPERATOR))
                 .isInstanceOf(BikeNotFoundException.class);
     }
 }

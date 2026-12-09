@@ -130,7 +130,8 @@ cliente `kinetiq-api`, usado pelos serviços internos com *client credentials*.
 ## Registo das bicicletas (KIQ-58)
 
 Pacote `registration/`. Os dados de registo ficam na tabela `bikes`, em colunas acrescentadas pela
-`V3__bike_registration.sql`. Só o `FLEET_OPERATOR` regista e edita bicicletas.
+`V3__bike_registration.sql`. Só o `FLEET_OPERATOR` regista e edita bicicletas; a ficha só é vista por
+staff (um rider recebe 403). Quem regista é o `sub` do token (fica em `registered_by`).
 
 | Método | Caminho | O que faz |
 |---|---|---|
@@ -140,21 +141,23 @@ Pacote `registration/`. Os dados de registo ficam na tabela `bikes`, em colunas 
 
 | Situação | Resposta |
 |---|---|
-| Papel que não é `FLEET_OPERATOR` | 403 |
+| Sem token, ou token inválido/expirado | 401 |
+| Registar ou editar com um papel que não é `FLEET_OPERATOR`; ver a ficha como `RIDER` | 403 |
 | `bikeId`, número de série ou IMEI já registados | 409 |
 | Editar uma bicicleta `RETIRED` | 409 |
 | Hub que não existe ou não é uma zona `HUB` | 400 |
 | `bikeId` fora do formato `MB-AAAA-NNN`, IMEI sem 15 dígitos | 400 |
 | Bicicleta não registada (`GET`/`PATCH`) | 404 |
 
+Com um token do `operator` em `$TOKEN` (como obter: README da raiz, secção do Keycloak):
+
 ```bash
 curl -i -X POST http://localhost:8081/bikes \
-  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"bikeId": "MB-2026-006", "serialNumber": "KQ-2026-006", "imei": "356938035643809",
-       "model": "KinetiQ City e-bike", "homeHub": "STATION_HUB",
-       "actorRole": "FLEET_OPERATOR", "actorId": "op-1"}'
+       "model": "KinetiQ City e-bike", "homeHub": "STATION_HUB"}'
 
-curl http://localhost:8081/bikes/MB-2026-006
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/bikes/MB-2026-006
 ```
 
 O IMEI e o hub podem ficar vazios no registo e ser preenchidos depois com `PATCH`. O registo não entra no
@@ -164,14 +167,14 @@ do simulador recebem dados de registo de exemplo na V3.
 **Simulador e bicicletas registadas.** A telemetria, os alertas, as posições e as viagens só são gravados
 para bicicletas que existem na tabela `bikes`. A V3 só tem as 5 do simulador por omissão
 (`MB-2026-001` a `005`). Com `SIM_BIKE_COUNT` maior, registar primeiro as que faltam, por exemplo
-para 10 bicicletas:
+para 10 bicicletas (com um token do `operator` em `$TOKEN`):
 
 ```bash
 for n in 006 007 008 009 010; do
   curl -s -o /dev/null -w "MB-2026-$n %{http_code}\n" -X POST http://localhost:8081/bikes \
-    -H 'Content-Type: application/json' \
+    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
     -d "{\"bikeId\": \"MB-2026-$n\", \"serialNumber\": \"KQ-2026-$n\", \"model\": \"KinetiQ City e-bike\",
-         \"homeHub\": \"LIBRARY_HUB\", \"actorRole\": \"FLEET_OPERATOR\", \"actorId\": \"setup\"}"
+         \"homeHub\": \"LIBRARY_HUB\"}"
 done
 ```
 
