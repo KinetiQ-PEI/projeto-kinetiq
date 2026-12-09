@@ -45,14 +45,19 @@ export default function KpiGrid({ summary, kpis }) {
   return (
     <section aria-label="Key indicators" className="stat-grid">
       <KpiTile label="Availability" resource={summary} what="the availability">
-        {({ byStatus: { AVAILABLE } }, notice) => (
-          <StatCard
-            label="Availability"
-            value={`${percent(AVAILABLE, activeFleet)}%`}
-            hint={`${AVAILABLE} of ${activeFleet} active bikes`}
-            notice={notice}
-          />
-        )}
+        {({ byStatus: { AVAILABLE } }, notice) =>
+          // No active bikes: there is no availability to show, not 0%.
+          activeFleet === 0 ? (
+            <StatCard label="Availability" value={noValue('Not available')} hint="No active bikes" notice={notice} />
+          ) : (
+            <StatCard
+              label="Availability"
+              value={`${percent(AVAILABLE, activeFleet)}%`}
+              hint={`${AVAILABLE} of ${activeFleet} active bikes`}
+              notice={notice}
+            />
+          )
+        }
       </KpiTile>
 
       <KpiTile label="Active trips" resource={kpis} what="the active trips">

@@ -93,7 +93,10 @@ export default function OverviewPage() {
     <>
       <PageHeader
         title="Fleet overview"
-        subtitle={summary.data && `${summary.data.name} · ${summary.data.registeredBikes} bikes registered`}
+        subtitle={
+          summary.data &&
+          `${summary.data.name} · ${summary.data.registeredBikes} ${summary.data.registeredBikes === 1 ? 'bike' : 'bikes'} registered`
+        }
         actions={
           <>
             <LiveIndicator updatedAt={updatedAt} />
