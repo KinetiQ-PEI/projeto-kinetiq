@@ -4,11 +4,11 @@ import { BIKE_STATUS, BIKE_STATUS_ORDER } from '../../data/bikeStatus.js'
 import './FleetStateCard.css'
 
 // "Fleet by state": stacked bar + legend with counts (RF06). Each state opens the bike list filtered by it.
-export default function FleetStateCard({ byStatus }) {
+export default function FleetStateCard({ byStatus, notice }) {
   const summary = BIKE_STATUS_ORDER.map((key) => `${BIKE_STATUS[key].label} ${byStatus[key]}`).join(', ')
 
   return (
-    <Card title="Fleet by state" className="fleet-state">
+    <Card title="Fleet by state" className="fleet-state" notice={notice}>
       <div role="img" aria-label={summary} className="fleet-state__bar">
         {BIKE_STATUS_ORDER.map((key) => (
           <div key={key} style={{ flex: byStatus[key], background: BIKE_STATUS[key].color }} />

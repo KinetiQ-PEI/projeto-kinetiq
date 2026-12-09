@@ -5,12 +5,13 @@ import { percent } from '../../utils/format.js'
 import './ZonesTable.css'
 
 // Bikes per zone and state (RF26). Availability = available ÷ (available + in use + in maintenance).
-export default function ZonesTable({ zones, zoneStats }) {
+export default function ZonesTable({ zones, zoneStats, notice }) {
   const zoneName = Object.fromEntries(zones.map((z) => [z.zoneId, z.name]))
 
   return (
     <Card
       title="Zones"
+      notice={notice}
       action={
         <Link to="/live-map" className="card__link">
           Open live map
