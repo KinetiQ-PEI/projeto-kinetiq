@@ -188,6 +188,24 @@ services:
       KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS: http://kafka-connect:8083
     restart: unless-stopped
 
+  # Telemetry Processing Service: valida o telemetry.device.raw (backend/telemetry-processing)
+  #   válida → telemetry.device.processed (chave = bikeId) | inválida → telemetry.device.dlq (motivo nos headers)
+  #   docker compose --profile app up -d --build telemetry-processing
+  # Não abre portas: só fala com o Kafka.
+  telemetry-processing:
+    build:
+      context: ./backend/telemetry-processing
+      # O schema da telemetria (docs/schemas) entra no build como contexto extra
+      additional_contexts:
+        schemas: ./docs/schemas
+    profiles: [app]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    restart: unless-stopped
+
   # ---------- Data Layer ----------
 
   # Séries temporais da telemetria
