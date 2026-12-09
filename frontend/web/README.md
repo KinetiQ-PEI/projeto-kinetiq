@@ -36,18 +36,53 @@ página  →  src/services/*Service.js  →  dados falsos (src/data/mock/)
   - `VITE_USE_MOCKS=false`: todas as áreas usam a API.
   - `VITE_REAL_API=bikes`: só essas áreas usam a API, o resto continua com dados falsos. Áreas
     (separadas por vírgulas): `overview`, `alerts`, `bikes`, `maintenance`, `users`, `reports`.
-  - `VITE_DEV_ROLE=MAINTENANCE_TECHNICIAN`: entra como o técnico Tiago Ferreira em vez da operadora Rita Almeida (só em desenvolvimento, até haver login com o Keycloak).
+  - Só com dados falsos (`VITE_USE_MOCKS=true` e `VITE_REAL_API` vazio) não há login: entra-se com um
+    utilizador falso e não é preciso o Docker. `VITE_DEV_ROLE=MAINTENANCE_TECHNICIAN` entra como o técnico
+    Tiago Ferreira em vez da operadora Rita Almeida. Com qualquer área na API, o login é feito no Keycloak
+    (ver [Login](#login-keycloak)) e o `VITE_DEV_ROLE` é ignorado.
 - Em desenvolvimento, o Vite reencaminha `/api/...` para `API_PROXY_TARGET` (por omissão
   `http://localhost:8081`, o Fleet Management; mais tarde a API Gateway). O browser fala sempre com a
   mesma origem, por isso não há problemas de CORS.
 
-### Testar a página Bikes com o backend real
+## Login (Keycloak)
 
-1. Na raiz: `docker compose up -d` (Postgres e Kafka).
-2. Em `backend/fleet-management`: `mvn spring-boot:run` (fica em `localhost:8081`). Em Docker a porta 8081
-   não é publicada no host, por isso o proxy do Vite não lhe chega.
-3. Em `frontend/web/.env`: `VITE_REAL_API=bikes` (ou `bikes,maintenance,alerts`, para testar também os
-   tickets e os alertas), e depois `npm run dev`. Com `VITE_DEV_ROLE=MAINTENANCE_TECHNICIAN` entra-se como técnico.
+O login é feito na página do Keycloak (realm `kinetiq`, cliente público `kinetiq-web`, Authorization Code +
+PKCE S256). Não há página de login nossa. O `keycloak-js` é inicializado antes de a app montar
+(`src/main.jsx`, `src/services/auth.js`): sem sessão, o browser vai para o Keycloak e volta à mesma página.
+
+- O utilizador (`src/services/session.js`) vem do token: `id` = `sub`, nome = `given_name` + `family_name`,
+  papel = o único papel do KinetiQ em `realm_access.roles`. O resto da app usa o `currentUser` e o `can()`.
+- `src/services/http.js` envia `Authorization: Bearer <token>` em todos os pedidos e renova-o antes de cada
+  um quando faltam menos de 30 s (dura 15 min). Um 401 leva de volta ao login.
+- Quem faz o pedido (papel e id) sai do token: os corpos dos pedidos já não levam `actorRole` nem `actorId`.
+- Um rider, ou um token sem papel do KinetiQ (ou com mais de um), vê "No access to the dashboard", com
+  "Sign out", em vez das páginas.
+- O menu do utilizador (canto superior direito) mostra o nome e o papel e tem "Sign out", que termina a
+  sessão no Keycloak.
+
+Configuração no `.env` (valores por omissão em `.env.example`): `VITE_KEYCLOAK_URL`
+(`http://localhost:8180`), `VITE_KEYCLOAK_REALM` (`kinetiq`) e `VITE_KEYCLOAK_CLIENT_ID` (`kinetiq-web`).
+A app tem de correr em `http://localhost:5173`: o cliente `kinetiq-web` só aceita esse endereço no redirect e
+no logout, por isso o login não funciona com `npm run preview` (porta 4173).
+
+Utilizadores de teste do realm (password = username, ver `infra/keycloak/kinetiq-realm.json`):
+
+| Utilizador | Papel | O que vê |
+|---|---|---|
+| `operator` | Fleet operator | Todas as páginas; reconhece alertas, cria tickets e faz transições |
+| `technician` | Technician | Todas as páginas; faz claim e resolve dos tickets |
+| `analyst` | Fleet analyst | Todas as páginas, só de leitura |
+| `rider` | Rider | "No access to the dashboard" (os riders usam a app mobile) |
+
+Para mudar de utilizador: menu do utilizador → **Sign out**, e entrar com outro na página do Keycloak.
+
+### Testar com o backend real
+
+1. Na raiz: `docker compose --profile app up -d --build fleet-management` (arranca também o Postgres, o
+   Kafka e o Keycloak; o Fleet Management fica em `localhost:8081`, o Keycloak em `localhost:8180`).
+2. Em `frontend/web/.env`: `VITE_REAL_API=bikes,maintenance,alerts` (ou só algumas áreas), e depois
+   `npm run dev`.
+3. Abrir http://localhost:5173 e entrar com um dos utilizadores de teste acima.
 
 A base de dados começa com as bicicletas `MB-2026-001` a `MB-2026-005` (migração V1), todas `AVAILABLE` e
 ainda sem bateria, posição nem zona (a lista mostra "—"). A lista, o detalhe (`/bikes/MB-2026-001`), o
@@ -65,12 +100,12 @@ histórico e as transições, e os tickets (criar, claim e resolve) foram testad
 | Overview | `POST /alerts/{alertId}/acknowledge` | Marcar um alerta como visto (fica no histórico) | `alerts.acknowledged_at` |
 | Overview, Bikes | `POST /maintenance-tickets` | Criar ticket (`alertId`, `bikeId`, `reason`): a partir de um alerta no Overview, ou com "Send to maintenance" na página Bikes (`alertId` a `null`) | ✅ Já existe (PR #15). Bicicleta `AVAILABLE`: faz internamente a transição `SEND_TO_MAINTENANCE`; `IN_USE`: continua em uso e vai para manutenção no `END_TRIP`; `IN_MAINTENANCE`: fica como está |
 | Bikes | `GET /bikes` | Lista com `bikeId`, `state`, `stateChangedAt`, `batteryLevel`, `zoneCode`, `zoneName`, `openTickets` (pesquisa e filtros feitos no browser) | ✅ Já existe (Fleet Management). Vista `v_bike_overview` |
-| Bikes | `GET /bikes/{id}/state?role=` | Estado atual e eventos permitidos para o papel | ✅ Já existe (Fleet Management, PR #4) |
+| Bikes | `GET /bikes/{id}/state` | Estado atual e eventos permitidos para o papel do token | ✅ Já existe (Fleet Management, PR #4) |
 | Bikes | `POST /bikes/{id}/transitions` | Pedir uma mudança de estado | ✅ Já existe (PR #4) |
 | Bikes | `GET /bikes/{id}/transitions` | Histórico de estados | ✅ Já existe (PR #4) |
 | Live map | `GET /bikes`, `GET /zones` | Os mesmos da página Bikes, mais `latitude`/`longitude`; as zonas com a geometria (`bounds` no mock) | Vista `v_bike_overview` (já tem a posição); tabela `zones` |
-| Maintenance | `GET /maintenance-tickets` | Todos os tickets (`code`, `bikeId`, `source`, `severity`, `title`, `status`, `assignedTo`, `resolutionNotes`...) | ✅ Já existe (PR #15). O nome do técnico (`assignedToName`) fica a `null` até vir do Keycloak |
-| Maintenance | `POST /maintenance-tickets/{id}/claim` | O técnico aceita um ticket `OPEN` (`actorRole`, `actorId`) | ✅ Já existe (PR #15). 409 se outro técnico o aceitou primeiro |
+| Maintenance | `GET /maintenance-tickets` | Todos os tickets (`code`, `bikeId`, `source`, `severity`, `title`, `status`, `assignedTo`, `resolutionNotes`...) | ✅ Já existe (PR #15). `assignedTo` é o `sub` do técnico; o nome (`assignedToName`) fica a `null` até vir do Keycloak, por isso o cartão mostra "you" (o próprio) ou "a technician" |
+| Maintenance | `POST /maintenance-tickets/{id}/claim` | O técnico aceita um ticket `OPEN` (sem corpo: quem aceita vem do token) | ✅ Já existe (PR #15). 409 se outro técnico o aceitou primeiro |
 | Maintenance | `POST /maintenance-tickets/{id}/resolve` | O técnico que o aceitou resolve-o: `REPAIRED` ou `RETIRED`, com notas (até 2000 caracteres) | ✅ Já existe (PR #15). `REPAIRED`: `COMPLETE_REPAIR` se a bicicleta não tiver outro ticket por resolver; `RETIRED`: `RETIRE` (409 com a bicicleta em uso) |
 | Users & modules | `GET /users`, `GET /modules` | Utilizadores (papel, departamento, estado) e módulos da frota (ligado, quem os vê) | Keycloak + a definir |
 | Reports | `GET /reports/monthly` | KPIs do mês, viagens por dia e hora, CO₂ por departamento, padrões ML | A definir (InfluxDB, `trips.co2_saved_g`, módulo ML) |
@@ -80,8 +115,8 @@ mostrados ao utilizador com uma mensagem clara.
 
 ### Papéis
 
-O utilizador está simulado em `src/services/session.js` (Fleet Operator) até o Keycloak estar ligado.
-O que cada papel pode fazer está em `src/data/permissions.js` (RNF08, a confirmar). Na página Bikes, os
+O utilizador vem do token do Keycloak (ou do `VITE_DEV_ROLE`, só com dados falsos), em
+`src/services/session.js`. O que cada papel pode fazer está em `src/data/permissions.js` (RNF08, a confirmar). Na página Bikes, os
 botões de transição vêm do `allowedEvents` que a API devolve para o papel, por isso nunca aparece uma
 ação que a máquina de estados recuse. "Send to maintenance" cria um ticket. "Complete repair" não aparece:
 a reparação faz-se resolvendo o ticket na página Maintenance (o histórico continua a mostrar o evento).

@@ -41,8 +41,8 @@ public class BikeRegistrationService {
     }
 
     @Transactional
-    public BikeRegistration register(RegistrationRequests.RegisterBike request) {
-        requireOperator(request.actorRole());
+    public BikeRegistration register(RegistrationRequests.RegisterBike request, ActorRole role, String actorId) {
+        requireOperator(role);
         String serial = request.serialNumber().toUpperCase(Locale.ROOT);
 
         if (bikes.exists(request.bikeId())) {
@@ -58,7 +58,7 @@ public class BikeRegistrationService {
 
         try {
             bikes.insert(request.bikeId(), serial, request.imei(), request.model().strip(), hub,
-                    request.actorId(), clock.instant());
+                    actorId, clock.instant());
         } catch (DuplicateKeyException e) {
             // Dois registos iguais ao mesmo tempo: o segundo bate na restrição UNIQUE da base de dados.
             throw conflict("Bike " + request.bikeId() + ", its serial number or its IMEI is already registered");
@@ -67,8 +67,8 @@ public class BikeRegistrationService {
     }
 
     @Transactional
-    public BikeRegistration update(String bikeId, RegistrationRequests.UpdateBike request) {
-        requireOperator(request.actorRole());
+    public BikeRegistration update(String bikeId, RegistrationRequests.UpdateBike request, ActorRole role) {
+        requireOperator(role);
         BikeRegistration current = get(bikeId);
         if (current.state() == BikeState.RETIRED) {
             throw conflict("Bike " + bikeId + " is retired and can no longer be edited");

@@ -17,7 +17,7 @@ const REASON_MAX = 500 // same limit as the API
 
 // Buttons for the events the API allows for this role (allowedEvents), each with a confirmation.
 // Retiring also asks to type the bike ID, as in the mockup. `onDone(message)` runs after a success.
-export default function BikeActions({ bike, user, onDone, onError }) {
+export default function BikeActions({ bike, onDone, onError }) {
   const [event, setEvent] = useState(null)
   const [reason, setReason] = useState('')
   const [typedId, setTypedId] = useState('')
@@ -44,7 +44,7 @@ export default function BikeActions({ bike, user, onDone, onError }) {
         const ticket = await createMaintenanceTicket({ bikeId: bike.bikeId, reason: note })
         onDone(`Ticket ${ticket.code} created for ${bike.bikeId}.`)
       } else {
-        await requestTransition(bike.bikeId, { event, actorRole: user.role, actorId: user.id, reason: note })
+        await requestTransition(bike.bikeId, { event, reason: note })
         onDone(`${label}: done for ${bike.bikeId}.`)
       }
     } catch (error) {

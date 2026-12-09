@@ -8,6 +8,7 @@ import { getBikeState, getBikeTransitions } from '../../services/bikesService.js
 import { BIKE_STATUS, BIKE_STATUS_ORDER } from '../../data/bikeStatus.js'
 import { eventLabel } from '../../data/lifecycle.js'
 import { timeAgo } from '../../utils/format.js'
+import { currentUser } from '../../services/session.js'
 import './BikeDetail.css'
 
 // Repairs are completed through the maintenance ticket (Maintenance page), so the bike only goes back to the
@@ -35,10 +36,10 @@ function NextStep({ state, allowedEvents, repairOnTicket }) {
 // Detail panel of one bike (RF06, RF07): current state, what can happen next for this role, history
 // and the allowed actions. `summary` is the bike's row from the list (battery, zone, tickets);
 // `closeTo` goes back to the list; `onChanged` lets the page refresh the list after a change.
-export default function BikeDetail({ bikeId, user, summary, closeTo, onChanged }) {
+export default function BikeDetail({ bikeId, summary, closeTo, onChanged }) {
   const load = useCallback(
-    () => Promise.all([getBikeState(bikeId, user.role), getBikeTransitions(bikeId)]),
-    [bikeId, user.role],
+    () => Promise.all([getBikeState(bikeId), getBikeTransitions(bikeId)]),
+    [bikeId],
   )
   const { status, data, error, reload } = useAsync(load)
   const [loadedBike, history] = data ?? []
@@ -164,7 +165,6 @@ export default function BikeDetail({ bikeId, user, summary, closeTo, onChanged }
 
           <BikeActions
             bike={bike}
-            user={user}
             onDone={(text) => finish('success', text)}
             onError={(text) => finish('error', text)}
           />
@@ -175,7 +175,7 @@ export default function BikeDetail({ bikeId, user, summary, closeTo, onChanged }
 
           <div>
             <h3 className="bike-detail__subtitle">State history</h3>
-            <BikeHistory items={history} />
+            <BikeHistory items={history} user={currentUser} />
           </div>
         </>
       )}

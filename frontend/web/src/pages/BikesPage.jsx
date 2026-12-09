@@ -8,7 +8,6 @@ import BikeDetail from '../components/bikes/BikeDetail.jsx'
 import useAsync from '../hooks/useAsync.js'
 import { BIKE_STATUS } from '../data/bikeStatus.js'
 import { listBikes } from '../services/bikesService.js'
-import { currentUser } from '../services/session.js'
 import './BikesPage.css'
 
 // Zones that appear in the list, for the zone filter (no extra request). A zone without a name shows its code.
@@ -114,7 +113,6 @@ export default function BikesPage() {
           <BikeDetail
             key={bikeId}
             bikeId={bikeId}
-            user={currentUser}
             summary={bikes?.find((b) => b.bikeId === bikeId)}
             closeTo={listLink}
             onChanged={reload}

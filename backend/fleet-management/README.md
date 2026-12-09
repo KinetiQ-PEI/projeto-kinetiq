@@ -63,6 +63,10 @@ src/main/java/pt/ua/kinetiq/fleet/lifecycle/
 ├── service/      BikeLifecycleService: valida, grava estado + histórico e prepara o evento, numa transação
 ├── events/       BikeStateChangedEvent e envio para o Kafka depois do commit
 └── api/          endpoints REST e tradução dos erros para HTTP
+src/main/java/pt/ua/kinetiq/fleet/security/
+├── SecurityConfig                resource server OAuth2 (JWT do Keycloak)
+├── KeycloakRealmRoleConverter    realm_access.roles → ROLE_...
+└── AuthenticatedActor            papel e id (sub) de quem fez o pedido
 src/main/resources/db/migration/V1__bike_lifecycle.sql   tabelas (Flyway)
 ../../docs/schemas/bike-state-changed-schema.json         contrato do evento Kafka
 ```
@@ -71,16 +75,18 @@ src/main/resources/db/migration/V1__bike_lifecycle.sql   tabelas (Flyway)
 
 | Método | Caminho | Para quê |
 |---|---|---|
-| `GET` | `/bikes/{bikeId}/state?role=RIDER` | Estado atual e eventos que esse papel pode pedir (para a interface mostrar só os botões válidos) |
+| `GET` | `/bikes/{bikeId}/state` | Estado atual e eventos que o papel do token pode pedir (para a interface mostrar só os botões válidos) |
 | `POST` | `/bikes/{bikeId}/transitions` | Pede uma mudança de estado |
 | `GET` | `/bikes/{bikeId}/transitions` | Histórico, do mais recente para o mais antigo |
 
-Exemplo:
+Todos os pedidos precisam de `Authorization: Bearer <token>` com um token do realm `kinetiq` do Keycloak
+(como obter um está no README da raiz). Exemplo, com um token do `operator`:
 
 ```bash
 curl -X POST http://localhost:8081/bikes/MB-2026-001/transitions \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
-  -d '{"event": "SEND_TO_MAINTENANCE", "actorRole": "SYSTEM", "actorId": "ml-module", "reason": "Battery draining 3x faster"}'
+  -d '{"event": "SEND_TO_MAINTENANCE", "reason": "Battery draining 3x faster"}'
 ```
 
 Respostas:
@@ -89,17 +95,43 @@ Respostas:
 |---|---|
 | `200` | Transição feita. Devolve o novo estado e os próximos eventos permitidos. |
 | `400` | Pedido mal formado (evento inexistente, campo em falta). |
-| `403` | A transição existe mas esse papel não a pode pedir (ex.: um rider a retirar uma bicicleta). |
+| `401` | Sem token, ou token inválido/expirado. |
+| `403` | A transição existe mas esse papel não a pode pedir (ex.: um técnico a retirar uma bicicleta `AVAILABLE`), ou o token não tem exatamente um papel do KinetiQ. |
 | `404` | A bicicleta não está registada. |
 | `409` | A transição não existe a partir do estado atual (devolve `allowedEvents`), ou a bicicleta mudou de estado ao mesmo tempo por outro pedido. |
 
-Por agora, `actorRole` e `actorId` vêm no corpo do pedido. Quando o Keycloak e a API Gateway estiverem
-ligados, passam a ser lidos do token JWT.
+## Autenticação (Keycloak, RNF08)
+
+O serviço valida o JWT do Keycloak (issuer `http://localhost:8180/realms/kinetiq`). Quem pede deixa de vir
+no corpo do pedido:
+
+- **papel** = papel do realm no token (`realm_access.roles`): `RIDER`, `FLEET_OPERATOR`,
+  `MAINTENANCE_TECHNICIAN`, `FLEET_ANALYST` ou `SYSTEM`. Cada utilizador tem exatamente um;
+- **id** = `sub` do token (fica no histórico como `actorId`).
+
+Quem pode ler:
+
+| Endpoint | Papéis |
+|---|---|
+| `GET /bikes`, `GET /bikes/{bikeId}/transitions`, `GET /fleet/**`, `GET /zones/**`, `GET /alerts`, `GET /maintenance-tickets/**` | `FLEET_OPERATOR`, `MAINTENANCE_TECHNICIAN`, `FLEET_ANALYST`, `SYSTEM` (rider → 403) |
+| `POST /alerts/{alertId}/acknowledge` | `FLEET_OPERATOR`, `MAINTENANCE_TECHNICIAN`, `SYSTEM` |
+| `POST /bikes/{bikeId}/breakdown` | `RIDER` |
+| `POST /maintenance-tickets`, `.../claim`, `.../resolve` | o serviço de manutenção verifica o papel (abrir: operador, técnico, sistema; aceitar e resolver: técnico) |
+| `GET /bikes/{bikeId}/state`, `POST /bikes/{bikeId}/transitions` | todos; o que cada papel pode mudar é a tabela de transições acima |
+
+Se o corpo ainda trouxer `actorRole`/`actorId`, são ignorados. `SYSTEM` é o papel da service account do
+cliente `kinetiq-api`, usado pelos serviços internos com *client credentials*.
+
+| Variável | Por omissão | Para quê |
+|---|---|---|
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/kinetiq` | issuer esperado nos tokens |
+| `KEYCLOAK_JWK_SET_URI` | `http://localhost:8180/realms/kinetiq/protocol/openid-connect/certs` | chaves públicas; no compose é `http://keycloak:8080/...` |
 
 ## Registo das bicicletas (KIQ-58)
 
 Pacote `registration/`. Os dados de registo ficam na tabela `bikes`, em colunas acrescentadas pela
-`V3__bike_registration.sql`. Só o `FLEET_OPERATOR` regista e edita bicicletas.
+`V3__bike_registration.sql`. Só o `FLEET_OPERATOR` regista e edita bicicletas; a ficha só é vista por
+staff (um rider recebe 403). Quem regista é o `sub` do token (fica em `registered_by`).
 
 | Método | Caminho | O que faz |
 |---|---|---|
@@ -109,21 +141,23 @@ Pacote `registration/`. Os dados de registo ficam na tabela `bikes`, em colunas 
 
 | Situação | Resposta |
 |---|---|
-| Papel que não é `FLEET_OPERATOR` | 403 |
+| Sem token, ou token inválido/expirado | 401 |
+| Registar ou editar com um papel que não é `FLEET_OPERATOR`; ver a ficha como `RIDER` | 403 |
 | `bikeId`, número de série ou IMEI já registados | 409 |
 | Editar uma bicicleta `RETIRED` | 409 |
 | Hub que não existe ou não é uma zona `HUB` | 400 |
 | `bikeId` fora do formato `MB-AAAA-NNN`, IMEI sem 15 dígitos | 400 |
 | Bicicleta não registada (`GET`/`PATCH`) | 404 |
 
+Com um token do `operator` em `$TOKEN` (como obter: README da raiz, secção do Keycloak):
+
 ```bash
 curl -i -X POST http://localhost:8081/bikes \
-  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"bikeId": "MB-2026-006", "serialNumber": "KQ-2026-006", "imei": "356938035643809",
-       "model": "KinetiQ City e-bike", "homeHub": "STATION_HUB",
-       "actorRole": "FLEET_OPERATOR", "actorId": "op-1"}'
+       "model": "KinetiQ City e-bike", "homeHub": "STATION_HUB"}'
 
-curl http://localhost:8081/bikes/MB-2026-006
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/bikes/MB-2026-006
 ```
 
 O IMEI e o hub podem ficar vazios no registo e ser preenchidos depois com `PATCH`. O registo não entra no
@@ -133,14 +167,14 @@ do simulador recebem dados de registo de exemplo na V3.
 **Simulador e bicicletas registadas.** A telemetria, os alertas, as posições e as viagens só são gravados
 para bicicletas que existem na tabela `bikes`. A V3 só tem as 5 do simulador por omissão
 (`MB-2026-001` a `005`). Com `SIM_BIKE_COUNT` maior, registar primeiro as que faltam, por exemplo
-para 10 bicicletas:
+para 10 bicicletas (com um token do `operator` em `$TOKEN`):
 
 ```bash
 for n in 006 007 008 009 010; do
   curl -s -o /dev/null -w "MB-2026-$n %{http_code}\n" -X POST http://localhost:8081/bikes \
-    -H 'Content-Type: application/json' \
+    -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
     -d "{\"bikeId\": \"MB-2026-$n\", \"serialNumber\": \"KQ-2026-$n\", \"model\": \"KinetiQ City e-bike\",
-         \"homeHub\": \"LIBRARY_HUB\", \"actorRole\": \"FLEET_OPERATOR\", \"actorId\": \"setup\"}"
+         \"homeHub\": \"LIBRARY_HUB\"}"
 done
 ```
 
@@ -154,7 +188,7 @@ sozinho a 1 de janeiro.
 | `GET` | `/alerts?status=open` | Alertas em aberto, com `handling`: `OPEN`, `ACKNOWLEDGED` ou `TICKET_OPEN` |
 | `POST` | `/alerts/{alertId}/acknowledge` | Marcar um alerta como visto |
 | `GET` | `/maintenance-tickets[?status=OPEN\|CLAIMED\|RESOLVED]` | Fila do técnico |
-| `POST` | `/maintenance-tickets` | Abrir ticket (`bikeId`, `alertId` opcional, `reason`, `actorRole`, `actorId`) |
+| `POST` | `/maintenance-tickets` | Abrir ticket (`bikeId`, `alertId` opcional, `reason`) |
 | `POST` | `/maintenance-tickets/{id}/claim` | O técnico aceita o ticket |
 | `POST` | `/maintenance-tickets/{id}/resolve` | O técnico resolve: `REPAIRED` (volta à frota) ou `RETIRED` |
 | `POST` | `/bikes/{bikeId}/breakdown` | O rider reporta uma avaria a meio da viagem |
@@ -186,16 +220,30 @@ padrão *transactional outbox*.
 Requisitos: Java 21 e Maven 3.9+.
 
 ```bash
-mvn test                  # testes (não precisam de Docker, base de dados nem Kafka)
-docker compose up -d      # na raiz do repositório: Postgres + Kafka
+mvn test                  # testes (não precisam de Docker, base de dados, Kafka nem Keycloak)
+mvn verify                # + testes de integração *IT.java (PostgreSQL/PostGIS num contentor; precisa de Docker)
+docker compose up -d      # na raiz do repositório: Postgres + Kafka + Keycloak
 mvn spring-boot:run       # arranca em http://localhost:8081
 ```
 
 Os testes cobrem:
+- **Invariantes de negócio (KIQ-51, `BusinessInvariantsIT`):** contra um PostgreSQL real com as migrações.
+  Os fluxos (viagem, viagem com ticket aberto, avaria) deixam a vista `v_invariant_violations` vazia; um
+  `START_TRIP` que falha a meio não deixa nada gravado; dois riders a tirar a mesma bicicleta ao mesmo
+  tempo, só um consegue; e a BD recusa escritas diretas que partam as regras da V4
+  (ver `docs/data-model.md`, "Invariantes de negócio").
+- **Concorrência e desempenho (KIQ-52, `ApiConcurrencyAndPerformanceIT`):** por HTTP, com o serviço completo.
+  20 riders a tirar a mesma bicicleta, 10 operadores a abrir ticket para o mesmo alerta e 2 técnicos a
+  aceitar o mesmo ticket: só um ganha, os outros recebem 409 (nunca 500) e os dados ficam consistentes.
+  Viagens em 5 bicicletas em paralelo não se bloqueiam. Desempenho (RNF 3): 10 clientes em paralelo,
+  205 bicicletas e 5 000 viagens; o p95 de cada endpoint de leitura tem de ficar abaixo de 200 ms.
+  O relatório (p50/p95/máx por endpoint) fica em `target/kiq52-performance.md`.
 - **Máquina de estados:** as 100 combinações possíveis (4 estados × 5 eventos × 5 papéis), comparadas com
   uma especificação escrita à parte. Também confirmam que `RETIRED` é final e que todos os estados são alcançáveis.
 - **Serviço:** uma transição válida grava o estado, o histórico e o evento. Uma inválida ou sem permissão não altera nada.
-- **API:** os códigos 200, 400, 403, 404 e 409.
+- **API:** os códigos 200, 400, 401, 403, 404 e 409, com JWT simulado (`spring-security-test`) no formato
+  do Keycloak. Inclui os critérios da KIQ-70: técnico a pedir `RETIRE` de uma bicicleta `AVAILABLE` → 403,
+  operador → 200, e o papel no corpo é ignorado.
 
 ## Integração no repositório
 
@@ -210,8 +258,8 @@ Os testes cobrem:
   arrancar se uma migração aplicada mudar. Quando o registo estiver ligado, uma migração nova
   (`DELETE FROM bikes WHERE bike_id BETWEEN 'MB-2026-001' AND 'MB-2026-005'`, depois de apagar o que
   dependa delas) tira-as.
-- O papel `FLEET_ANALYST` existe mas não pode pedir nenhuma transição: `GET /state?role=FLEET_ANALYST`
-  devolve `allowedEvents: []`.
+- O papel `FLEET_ANALYST` existe mas não pode pedir nenhuma transição: `GET /state` com um token de
+  analista devolve `allowedEvents: []`.
 
 ## Correr em Docker
 
@@ -222,8 +270,5 @@ docker compose logs -f fleet-management
 
 O serviço fica no perfil `app` para o `docker compose up` normal continuar rápido (só a infraestrutura).
 
-**Segurança:** enquanto `actorRole` vier no corpo do pedido, qualquer um que chegue à porta 8081 pode
-fazer-se passar por técnico ou operador. Por isso o `docker-compose.yml` **não publica** a 8081 no host:
-só os outros contentores (API Gateway, Core API) lhe chegam, por `fleet-management:8081`. Para testar a
-partir do host com `curl`, usar `mvn spring-boot:run`. Quando o Keycloak estiver ligado, o papel passa a
-vir do token JWT e esta restrição deixa de ser necessária.
+A 8081 é publicada no host (http://localhost:8081): como todos os pedidos precisam de token, já não é
+preciso escondê-la.

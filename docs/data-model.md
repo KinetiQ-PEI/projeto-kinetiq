@@ -86,6 +86,7 @@ Gerido pelo Flyway do Fleet Management Service (`backend/fleet-management/src/ma
 | `V2_1__data_model_fixes.sql` | Correções da revisão: event store sem `DELETE` nem `TRUNCATE`, retenção e direito ao esquecimento, `zone_for_point`, zona proibida de exemplo | Modelos de dados |
 | `V2_2__trip_end_reason.sql` | Motivo do fim da viagem e odómetro inicial | Registo de viagens |
 | `V3__bike_registration.sql` | Colunas de registo da bicicleta (número de série, IMEI, modelo, hub, quem registou) | Registo individual (KIQ-58) |
+| `V4__business_invariants.sql` | Invariantes de negócio verificados pela BD e vista `v_invariant_violations` | Invariantes (KIQ-51) |
 
 ```mermaid
 erDiagram
@@ -172,6 +173,34 @@ Também cria:
 - 6 zonas de exemplo à volta do circuito do simulador: a área de operação `CAMPUS_AVEIRO`, os hubs
   `NORTH_CAMPUS`, `LIBRARY_HUB`, `STATION_HUB` e `SPORTS_HALL` (os nomes dos mockups) e a zona proibida
   `CONSTRUCTION_SITE`, que o circuito atravessa (para testar alertas `UNAUTHORIZED_ZONE`).
+
+### Invariantes de negócio (V4, KIQ-51)
+
+O serviço já cumpre estas regras. A V4 põe-nas também na base de dados, para um bug, um script ou um
+`UPDATE` à mão não deixarem os dados inconsistentes. As regras que envolvem várias tabelas são
+verificadas no `COMMIT` (constraint triggers `DEFERRABLE INITIALLY DEFERRED`), quando a transação já
+gravou o estado, o histórico e a viagem.
+
+| Regra | Como é garantida |
+|---|---|
+| Uma bicicleta `RETIRED` não muda mais de estado | trigger em `bikes` |
+| `IN_USE` se e só se tem exatamente uma viagem aberta | constraint trigger em `bikes` e `trips` (+ o índice único `uq_trips_one_active_per_bike`) |
+| Cada transição parte do estado em que a anterior deixou a bicicleta, e a última termina no estado atual | constraint trigger em `bike_state_transitions` |
+| Um alerta tem no máximo um ticket por resolver | índice único `uq_tickets_one_unresolved_per_alert` |
+
+`v_invariant_violations` lista o que estiver inconsistente (deve estar sempre vazia), incluindo o que a
+BD não bloqueia: uma bicicleta `RETIRED` com tickets por resolver.
+
+```sql
+SELECT * FROM v_invariant_violations;
+```
+
+Consequência: `forget_rider()` falha se o rider estiver a meio de uma viagem (termina-se a viagem primeiro).
+
+**Limite conhecido (consistência com o Kafka):** o evento `fleet.events.status` é enviado depois do
+`COMMIT`. Se o Kafka estiver em baixo, a mudança de estado fica gravada mas o evento perde-se (fica só no
+log). A solução é um *transactional outbox*: gravar o evento numa tabela na mesma transação e publicá-lo
+a seguir. Fica para depois da MS4.
 
 ## 4. Ligação Kafka → bases de dados (sinks)
 
