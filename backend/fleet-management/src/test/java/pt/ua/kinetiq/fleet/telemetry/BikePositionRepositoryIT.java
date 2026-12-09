@@ -23,14 +23,14 @@ import static pt.ua.kinetiq.fleet.telemetry.BikePositionRepository.SaveResult.UN
 
 /**
  * Testa o SQL do upsert num PostGIS descartável (Testcontainers), com as migrações do Flyway.
- * O contentor é apagado no fim; sem Docker, estes testes são saltados.
+ * O contentor é apagado no fim. Corre com {@code mvn verify} (precisa de Docker).
  * Cada teste corre numa transação desfeita no fim, por isso não se afetam uns aos outros.
  */
 @JdbcTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(BikePositionRepository.class)
-@Testcontainers(disabledWithoutDocker = true)
-class BikePositionRepositoryTest {
+@Testcontainers
+class BikePositionRepositoryIT {
 
     @Container
     @ServiceConnection
