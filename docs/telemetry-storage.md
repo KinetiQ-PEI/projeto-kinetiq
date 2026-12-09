@@ -102,12 +102,12 @@ docker compose exec influxdb influx query 'from(bucket:"telemetry_hourly") |> ra
 **Testes automáticos**:
 
 ```bash
-cd backend/fleet-management && mvn test        # inclui o upsert num PostGIS real (Testcontainers)
+cd backend/fleet-management && mvn verify      # unitários + upsert num PostGIS real (Testcontainers)
 cd infra/kafka-connect/transforms && mvn test  # SMT FieldToTag
 ```
 
-Os testes da `bike_positions` precisam de Docker: sobem um PostGIS descartável, que é apagado no fim.
-Sem Docker, são saltados.
+O teste do upsert (`BikePositionRepositoryIT`) precisa de Docker: sobe um PostGIS descartável, que é
+apagado no fim. Só corre com `mvn verify`; o `mvn test` corre só os unitários, sem Docker.
 
 ## Limitações conhecidas
 
@@ -119,5 +119,10 @@ Sem Docker, são saltados.
   recusado (conflito integer/float). Por isso a SMT `Cast` converte sempre `latitude`, `longitude`,
   `speed_kmh` e `odometer_km` para float e `battery_level` para inteiro: um `"speed": 0` entra como
   `0.0`. Uma bateria com decimais (`87.5`) é truncada para `87`, mas o schema já diz que é um inteiro.
+- **Licença do InfluxDB Sink:** é da Confluent, com a "Confluent Software Evaluation License" (para
+  avaliação, não é open source), e está deprecated (deixa de ter suporte com o fim do Confluent
+  Platform 8.2). A versão 1.2.12 não verifica licença: não cria o tópico `_confluent-command` nem tem a
+  opção `confluent.license`, por isso não para ao fim de 30 dias. Se for preciso trocar, o Telegraf
+  (MIT) lê do Kafka e escreve no InfluxDB com os mesmos nomes e tipos.
 - **Só bicicletas registadas** têm linha em `bike_positions` (chave estrangeira para `bikes`). No
   InfluxDB entram todas.
