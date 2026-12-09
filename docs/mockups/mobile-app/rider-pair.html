@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Rider app (Flutter, 390×844) · 1/3 Pair a bike. Covers RF20 · UC11 · RNF06, RNF07. States: reading, bike found, invalid code, bike in use, bike in maintenance. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pair a bike · KinetiQ Rider</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2563EB}a:hover{color:#1D4ED8}
+</style>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="a11y.css">
+<link rel="stylesheet" href="a11y-tech-rider.css">
+</head>
+<body>
+<div style="min-height: 100vh; display: flex; flex-direction: column; background-color: #F4F6F9; background-image: radial-gradient(#E4E7EC 1px, transparent 1px); background-size: 28px 28px; color: #101828; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45">
+<div data-stage style="flex: 1; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 32px; padding: 32px 24px">
+
+  <!-- Review panel, not part of the app. -->
+  <aside data-mock aria-label="Mockup controls" style="width: 300px; flex: none; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); padding: 22px; display: flex; flex-direction: column; gap: 18px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #2563EB">Rider app · mockup</span>
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.025em; font-weight: 700; font-size: 22px">1 · Pair a bike</h1>
+      <p style="margin: 0; font-size: 14px; color: #667085">Flutter app, 390×844. This panel is only for reviewing the mockup.</p>
+    </div>
+    <nav aria-label="Mockup screens" style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">
+      <a href="rider-pair.html" aria-current="page" style="font-weight: 700; text-decoration: none">1 · Pair a bike</a>
+      <a href="rider-ride.html" style="font-weight: 600; text-decoration: none">2 · Live ride</a>
+      <a href="rider-impact.html" style="font-weight: 600; text-decoration: none">3 · My impact</a>
+    </nav>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #667085">Preview state</span>
+      <div role="group" aria-label="Preview state" style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button type="button" aria-pressed="true" style="font: inherit; font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 9999px; border: 1px solid #101828; background: #101828; color: #FFFFFF; cursor: pointer">Reading</button>
+        <button type="button" aria-pressed="false" style="font: inherit; font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 9999px; border: 1px solid #D0D5DD; background: #FFFFFF; color: #101828; cursor: pointer">Bike found</button>
+        <button type="button" aria-pressed="false" style="font: inherit; font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 9999px; border: 1px solid #D0D5DD; background: #FFFFFF; color: #101828; cursor: pointer">Invalid code</button>
+        <button type="button" aria-pressed="false" style="font: inherit; font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 9999px; border: 1px solid #D0D5DD; background: #FFFFFF; color: #101828; cursor: pointer">In use</button>
+        <button type="button" aria-pressed="false" style="font: inherit; font-weight: 600; font-size: 14px; padding: 8px 14px; border-radius: 9999px; border: 1px solid #D0D5DD; background: #FFFFFF; color: #101828; cursor: pointer">In maintenance</button>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #667085">Or type a code in the app: MB-2026-074 (available), MB-2026-023 (in use), MB-2026-061 (in maintenance).</p>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: #344054">
+      <button type="button" aria-label="Switch to dark theme" style="width: 36px; height: 36px; padding: 0; border-radius: 9999px; border: 1px solid #E4E7EC; background: #FFFFFF; color: #667085; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg></button>Light / dark theme
+    </div>
+    <p style="margin: 0; font-size: 13px; color: #667085">Covers RF20 · UC11 · RNF06, RNF07</p>
+  </aside>
+
+  <div data-phone style="position: relative; width: 390px; height: 844px; flex: none; display: flex; flex-direction: column; overflow: hidden; border: 10px solid #101828; border-radius: 52px; box-shadow: 0 10px 30px #10182826; background-color: #F4F6F9; background-image: radial-gradient(#E4E7EC 1px, transparent 1px); background-size: 28px 28px">
+    <div data-statusbar aria-hidden="true" style="height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; background: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px">9:41<svg width="54" height="12" viewBox="0 0 54 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"></rect><rect x="5" y="5" width="3" height="7" rx="1"></rect><rect x="10" y="2" width="3" height="10" rx="1"></rect><rect x="15" y="0" width="3" height="12" rx="1"></rect><rect x="26" y="1" width="22" height="10" rx="3" fill="none" stroke="currentColor"></rect><rect x="28" y="3" width="15" height="6" rx="1.5"></rect><rect x="49" y="4" width="2" height="4" rx="1"></rect></svg></div>
+    <header style="flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: #FFFFFF; border-bottom: 1px solid #E4E7EC">
+      <img src="logo.png" alt="KinetiQ" style="height: 22px; width: auto; display: block">
+      <div title="Pedro Nunes · Rider" style="width: 36px; height: 36px; border-radius: 50%; background: #EFF4FF; border: 1px solid #C7D7FE; color: #2563EB; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px">PN</div>
+    </header>
+
+    <main style="flex: 1; min-height: 0; overflow-y: auto; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #2563EB">Ride</span>
+        <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 32px; line-height: 1.05; letter-spacing: -0.03em">Pair a bike</h2>
+      </div>
+
+      <!-- State: reading -->
+      <section data-view="scan" aria-label="Scan QR code" style="display: flex; flex-direction: column; gap: 16px">
+        <p style="margin: 0; color: #344054">Point the camera at the QR code on the bike's handlebar.</p>
+        <div style="position: relative; aspect-ratio: 1; border-radius: 16px; background: #101828; overflow: hidden; display: flex; align-items: center; justify-content: center">
+          <svg aria-hidden="true" width="220" height="220" viewBox="0 0 220 220" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"><path d="M4 50V4h46M170 4h46v46M216 170v46h-46M50 216H4v-46"></path><path d="M20 110h180" stroke="#7EA6FF" stroke-width="3"></path></svg>
+          <span data-scan-status role="status" style="position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; color: #FFFFFF; font-weight: 600; font-size: 14px">Looking for a QR code…</span>
+        </div>
+        <button type="button" data-manual-toggle aria-expanded="false" aria-controls="manual" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px; box-sizing: border-box; font: inherit; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; padding: 14px 16px; border-radius: 9999px; border: 1px solid #D0D5DD; background: #FFFFFF; color: #101828; cursor: pointer">Enter code manually</button>
+        <form id="manual" hidden style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); padding: 18px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; flex-direction: column; gap: 4px"><label for="bikecode" style="font-size: 13px; font-weight: 600">Bike code</label><input id="bikecode" type="text" autocomplete="off" autocapitalize="characters" placeholder="MB-2026-074" style="font: 500 17px 'Space Grotesk', sans-serif; min-height: 48px; box-sizing: border-box; padding: 10px 16px; border: 1px solid #D0D5DD; border-radius: 9999px; background: #FFFFFF; color: #101828"><span style="font-size: 13px; color: #667085">Printed under the QR code</span></div>
+          <button type="submit" style="width: 100%; min-height: 52px; box-sizing: border-box; font: inherit; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; padding: 14px 16px; border-radius: 9999px; border: 0; background: #2563EB; color: #FFFFFF; box-shadow: 0 1px 3px rgba(37, 99, 235, 0.12), 0 4px 12px rgba(37, 99, 235, 0.12); cursor: pointer">Find bike</button>
+        </form>
+      </section>
+
+      <!-- State: bike found -->
+      <section data-view="found" hidden aria-labelledby="found-title" style="display: flex; flex-direction: column; gap: 16px">
+        <p id="found-title" role="status" style="margin: 0; font-weight: 700; color: #15803D">✓ Bike found</p>
+        <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05); padding: 20px; display: flex; flex-direction: column; gap: 18px">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <span data-b="id" style="font-family: 'Space Grotesk', sans-serif; font-weight: 500; font-size: 22px">MB-2026-074</span>
+              <span data-b="meta" style="font-size: 13px; color: #667085">City rev. C · Library Hub</span>
+            </div>
+            <span style="padding: 4px 10px; border-radius: 999px; background: #F0FDF4; color: #15803D; font-size: 13px; font-weight: 700; white-space: nowrap">Available</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; font-variant-numeric: tabular-nums">
+            <div style="display: flex; flex-direction: column"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #667085">Battery</span><span data-b="battery" style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 32px; line-height: 1.1">92%</span></div>
+            <div style="display: flex; flex-direction: column"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #667085">Range</span><span data-b="range" style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 32px; line-height: 1.1">58 km</span></div>
+          </div>
+        </div>
+        <a data-start href="rider-ride.html?bike=MB-2026-074" style="display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; box-sizing: border-box; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; padding: 14px 16px; border-radius: 9999px; background: #2563EB; color: #FFFFFF; box-shadow: 0 1px 3px rgba(37, 99, 235, 0.12), 0 4px 12px rgba(37, 99, 235, 0.12); text-decoration: none">Pair and start ride</a>
+        <button type="button" data-rescan style="width: 100%; min-height: 52px; box-sizing: border-box; font: inherit; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; padding: 14px 16px; border-radius: 9999px; border: 1px solid #D0D5DD; background: #FFFFFF; color: #101828; cursor: pointer">Scan another bike</button>
+        <p style="margin: 0; font-size: 13px; color: #667085; text-align: center">Starting the ride unlocks the bike.</p>
+      </section>
+
+      <!-- State: error (invalid code, bike in use or in maintenance) -->
+      <section data-view="error" hidden role="alert" aria-labelledby="err-title" style="display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #FFFFFF; border: 2px solid #B42318; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h3 id="err-title" style="margin: 0; font-family: 'Space Grotesk', sans-serif; letter-spacing: -0.025em; font-weight: 700; font-size: 22px; color: #B42318">✕ Code not recognised</h3>
+          <div data-e="bike" hidden style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><span data-e="id" style="font-family: 'Space Grotesk', sans-serif; font-weight: 500; font-size: 18px">MB-2026-061</span><span data-e="state" style="padding: 4px 10px; border-radius: 999px; background: #FFFBEB; color: #B45309; font-size: 13px; font-weight: 700; white-space: nowrap">In maintenance</span></div>
+          <p data-e="text" style="margin: 0; font-size: 15px">“MB-2026-999” isn't a KinetiQ bike. Check the code printed under the QR and try again.</p>
+        </div>
+        <button type="button" data-rescan style="width: 100%; min-height: 52px; box-sizing: border-box; font: inherit; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; padding: 14px 16px; border-radius: 9999px; border: 0; background: #2563EB; color: #FFFFFF; box-shadow: 0 1px 3px rgba(37, 99, 235, 0.12), 0 4px 12px rgba(37, 99, 235, 0.12); cursor: pointer">Scan again</button>
+        <button type="button" data-retype style="width: 100%; min-height: 52px; box-sizing: border-box; font: inherit; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 16px; padding: 14px 16px; border-radius: 9999px; border: 1px solid #D0D5DD; background: #FFFFFF; color: #101828; cursor: pointer">Enter code manually</button>
+      </section>
+    </main>
+
+    <nav aria-label="Main" style="flex: none; display: flex; padding: 6px 8px 22px; background: #FFFFFF; border-top: 1px solid #E4E7EC">
+      <a href="rider-pair.html" aria-current="page" style="flex: 1; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #2563EB; text-decoration: none; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 12px"><span style="display: flex; align-items: center; justify-content: center; width: 56px; height: 30px; border-radius: 9999px; background: #EFF4FF"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.5"></circle><circle cx="18.5" cy="17" r="3.5"></circle><path d="M5.5 17 9 9h7l2.5 8M9 9 8 6H5.5M13 17l3-8"></path></svg></span>Ride</a>
+      <a href="#" style="flex: 1; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #667085; text-decoration: none; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 12px"><span style="display: flex; align-items: center; justify-content: center; width: 56px; height: 30px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"></circle><circle cx="18" cy="5" r="2"></circle><path d="M8 19h8a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h8"></path></svg></span>My trips</a>
+      <a href="rider-impact.html" style="flex: 1; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #667085; text-decoration: none; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 12px"><span style="display: flex; align-items: center; justify-content: center; width: 56px; height: 30px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 4 13c0-6 5-9 16-9 0 10-3 16-9 16Z"></path><path d="M4 21c3-5 6-8 11-10"></path></svg></span>My impact</a>
+    </nav>
+  </div>
+</div>
+</div>
+<script src="app.js"></script>
+<script src="a11y.js"></script>
+<script src="a11y-tech-rider.js"></script>
+</body>
+</html>
