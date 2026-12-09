@@ -1,0 +1,40 @@
+/* KinetiQ mockups — WCAG 2.2 AA corrections (loaded after app.css). Each rule names the success criterion it fixes. */
+
+/* 1.4.11 Non-text Contrast: field borders were #D0D5DD (1.36–1.47:1). Now ≥ 3:1 in both themes. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea{border-color:#7D8698 !important}
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+html[data-theme="dark"] select[id],html[data-theme="dark"] select[id][style],html[data-theme="dark"] textarea{border-color:#6B768A !important}
+/* 1.4.11: switch "off" track was #8E99AB on white (2.88:1). */
+[role="switch"]:not(:checked){background-color:#6B7588 !important}
+/* Field-level error state (3.3.1) */
+[aria-invalid="true"]{border-color:#B42318 !important;box-shadow:0 0 0 3px rgba(180,35,24,.15)}
+.kq-field-error{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#B42318}
+html[data-theme="dark"] .kq-field-error{color:#FF8A80}
+
+/* 1.4.3 Contrast (Minimum): table headers #667085 on #F0F3F8 were 4.47:1. */
+html:not([data-theme="dark"]) thead th{color:#5B6478 !important}
+
+/* 2.4.11 Focus Not Obscured (Minimum): keep focused items clear of the sticky top bar. */
+html{scroll-padding-top:88px}
+
+/* 2.5.8 Target Size (Minimum): map markers were 18×18 px. Hit area is now 28×28 px without changing the drawing. */
+[data-marker]::after{content:"";position:absolute;left:50%;top:50%;width:28px;height:28px;transform:translate(-50%,-50%);border-radius:50%}
+[data-marker].is-diamond::after{transform:translate(-50%,-50%) rotate(-45deg)}
+/* 2.5.8: text links outside sentences ("View all", "Open live map") were 20 px tall. */
+a[style^="font-weight: 600; font-size: 14px"],button.kq-link{display:inline-flex;align-items:center;min-height:28px;padding:2px 4px;margin:-2px -4px}
+button.kq-link{font:inherit;font-weight:600;font-size:14px;color:#2563EB;background:none;border:0;cursor:pointer;border-radius:6px}
+html[data-theme="dark"] button.kq-link{color:#7EA6FF}
+
+/* 1.4.10 Reflow: a visually-hidden header inside a scrolling table escaped its box and made the whole page scroll sideways at 320 px. */
+[style*="overflow-x: auto"]{position:relative}
+
+/* 1.4.1 Use of Color: low battery was shown only in red. */
+.kq-low{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:1px 6px;border-radius:999px;background:#FEF3F2;color:#B42318;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}
+html[data-theme="dark"] .kq-low{background:#3A1714;color:#FF8A80}
+
+/* 4.1.3 / 2.2.1 support: toasts stay longer and pause while hovered or focused (handled in a11y.js). */
+.kq-sr{position:absolute !important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+td:has(.kq-low){white-space:nowrap}
+/* 2.4.1 Bypass Blocks: skip link shown on keyboard focus. */
+.kq-skip{position:fixed;left:16px;top:-60px;z-index:200;padding:10px 16px;border-radius:999px;background:#2563EB;color:#FFFFFF !important;font:600 14px Inter,system-ui,sans-serif;text-decoration:none;transition:top .15s}
+.kq-skip:focus{top:12px}
