@@ -232,6 +232,12 @@ Os testes cobrem:
   `START_TRIP` que falha a meio não deixa nada gravado; dois riders a tirar a mesma bicicleta ao mesmo
   tempo, só um consegue; e a BD recusa escritas diretas que partam as regras da V4
   (ver `docs/data-model.md`, "Invariantes de negócio").
+- **Concorrência e desempenho (KIQ-52, `ApiConcurrencyAndPerformanceIT`):** por HTTP, com o serviço completo.
+  20 riders a tirar a mesma bicicleta, 10 operadores a abrir ticket para o mesmo alerta e 2 técnicos a
+  aceitar o mesmo ticket: só um ganha, os outros recebem 409 (nunca 500) e os dados ficam consistentes.
+  Viagens em 5 bicicletas em paralelo não se bloqueiam. Desempenho (RNF 3): 10 clientes em paralelo,
+  205 bicicletas e 5 000 viagens; o p95 de cada endpoint de leitura tem de ficar abaixo de 200 ms.
+  O relatório (p50/p95/máx por endpoint) fica em `target/kiq52-performance.md`.
 - **Máquina de estados:** as 100 combinações possíveis (4 estados × 5 eventos × 5 papéis), comparadas com
   uma especificação escrita à parte. Também confirmam que `RETIRED` é final e que todos os estados são alcançáveis.
 - **Serviço:** uma transição válida grava o estado, o histórico e o evento. Uma inválida ou sem permissão não altera nada.

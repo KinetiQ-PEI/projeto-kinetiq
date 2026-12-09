@@ -1,5 +1,6 @@
 package pt.ua.kinetiq.fleet.lifecycle.api;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -58,6 +59,19 @@ public class ApiExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "The bike changed state while this request was being processed. Reload its state and try again.");
         problem.setTitle("Concurrent state change");
+        return problem;
+    }
+
+    /**
+     * Dois pedidos ao mesmo tempo que batem numa restrição UNIQUE (ex.: dois riders a tirar a mesma
+     * bicicleta: o segundo falha a abrir a viagem; dois tickets para o mesmo alerta). Antes dava 500;
+     * é um conflito como o do bloqueio otimista (KIQ-52).
+     */
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ProblemDetail concurrentDuplicate(DuplicateKeyException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Another request changed this resource at the same time. Reload it and try again.");
+        problem.setTitle("Concurrent change");
         return problem;
     }
 }
