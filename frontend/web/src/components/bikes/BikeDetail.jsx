@@ -8,6 +8,7 @@ import { getBikeState, getBikeTransitions } from '../../services/bikesService.js
 import { BIKE_STATUS, BIKE_STATUS_ORDER } from '../../data/bikeStatus.js'
 import { eventLabel } from '../../data/lifecycle.js'
 import { timeAgo } from '../../utils/format.js'
+import { currentUser } from '../../services/session.js'
 import './BikeDetail.css'
 
 // Repairs are completed through the maintenance ticket (Maintenance page), so the bike only goes back to the
@@ -174,7 +175,7 @@ export default function BikeDetail({ bikeId, summary, closeTo, onChanged }) {
 
           <div>
             <h3 className="bike-detail__subtitle">State history</h3>
-            <BikeHistory items={history} />
+            <BikeHistory items={history} user={currentUser} />
           </div>
         </>
       )}
