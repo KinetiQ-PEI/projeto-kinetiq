@@ -5,7 +5,8 @@ import './HourlyUsageChart.css'
 
 // Card with the bar chart of bikes in use per hour. Bars at 75%+ of the peak are highlighted.
 // Screen readers get a data table instead of the drawing (WCAG 1.1.1).
-export default function HourlyUsageChart({ dateLabel, points }) {
+// `notice`: optional message under the title (CardState's "could not refresh", the sample data note).
+export default function HourlyUsageChart({ dateLabel, points, notice }) {
   if (points.length === 0) return null
 
   const peak = points.reduce((best, p) => (p.bikes > best.bikes ? p : best), points[0])
@@ -14,7 +15,11 @@ export default function HourlyUsageChart({ dateLabel, points }) {
   const last = twoDigits(points[points.length - 1].hour)
 
   return (
-    <Card title="Bikes in use per hour" meta={`${dateLabel} · peak ${peak.bikes} at ${twoDigits(peak.hour)}:00`}>
+    <Card
+      title="Bikes in use per hour"
+      meta={`${dateLabel} · peak ${peak.bikes} at ${twoDigits(peak.hour)}:00`}
+      notice={notice}
+    >
 
       <ScrollRegion label="Bikes in use per hour chart" className="hourly-usage__scroll">
         <div className="hourly-usage__chart" aria-hidden="true">
