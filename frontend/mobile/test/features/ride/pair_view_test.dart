@@ -191,6 +191,25 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
+  testWidgets('an unexpected failure on lookup says so instead of spinning', (tester) async {
+    status.unexpected = StateError('boom');
+    await _pump(tester);
+    await _scan(tester, 'MB-2026-074');
+
+    expect(find.text('✕ Something went wrong'), findsOneWidget);
+    expect(find.text('Scan again'), findsOneWidget);
+  });
+
+  testWidgets('an unexpected failure on start says so instead of spinning', (tester) async {
+    trips.unexpected = StateError('boom');
+    await _pump(tester);
+    await _scan(tester, 'MB-2026-074');
+    await _tapButton(tester, 'Pair and start ride');
+
+    expect(find.text('✕ Something went wrong'), findsOneWidget);
+    expect(await rides.load(), isNull);
+  });
+
   testWidgets('an empty manual code asks for the code', (tester) async {
     await _pump(tester);
     await _type(tester, '   ');

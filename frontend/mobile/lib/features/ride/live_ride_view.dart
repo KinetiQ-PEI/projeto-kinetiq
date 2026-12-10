@@ -372,6 +372,13 @@ class _FinishSheetState extends State<_FinishSheet> {
             ? "Can't reach KinetiQ. Check your connection and try again."
             : "Something went wrong and the ride wasn't ended. Try again.";
       });
+    } on Object {
+      // Anything else: the sheet must never stay busy with both buttons off.
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = "Something went wrong and the ride wasn't ended. Try again.";
+      });
     }
   }
 

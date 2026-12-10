@@ -23,7 +23,14 @@ class ApiClient {
       _send('POST', path, body: body);
 
   Future<Map<String, dynamic>> _send(String method, String path, {Map<String, Object?>? body}) async {
-    final token = await _auth.accessToken();
+    final String token;
+    try {
+      token = await _auth.accessToken();
+    } on ApiException {
+      rethrow;
+    } on Exception {
+      throw const ApiException(ApiErrorKind.server); // e.g. the phone's secure storage can't be read
+    }
     final request = http.Request(method, _baseUrl.resolve(path))
       ..headers['Authorization'] = 'Bearer $token'
       ..headers['Accept'] = 'application/json';
@@ -37,7 +44,8 @@ class ApiClient {
       response = await _http.send(request).then(http.Response.fromStream).timeout(timeout);
     } on TimeoutException {
       throw const ApiException(ApiErrorKind.network);
-    } on SocketException {
+    } on IOException {
+      // SocketException, TLS failures (HandshakeException), HttpException.
       throw const ApiException(ApiErrorKind.network);
     } on http.ClientException {
       throw const ApiException(ApiErrorKind.network);
@@ -45,9 +53,20 @@ class ApiClient {
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.body.isEmpty) return const {};
-      return jsonDecode(response.body) as Map<String, dynamic>;
+      final json = _decode(response.body);
+      // Not the API's JSON (e.g. a web page from the wrong address): something is wrong on the other side.
+      if (json is! Map<String, dynamic>) throw ApiException(ApiErrorKind.server, status: response.statusCode);
+      return json;
     }
     throw ApiException(_kindFor(response.statusCode), status: response.statusCode, detail: _detail(response));
+  }
+
+  static Object? _decode(String body) {
+    try {
+      return jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
   }
 
   static ApiErrorKind _kindFor(int status) => switch (status) {
@@ -59,11 +78,8 @@ class ApiClient {
       };
 
   static String? _detail(http.Response response) {
-    try {
-      final json = jsonDecode(response.body);
-      return json is Map ? json['detail'] as String? : null;
-    } on FormatException {
-      return null;
-    }
+    final json = _decode(response.body);
+    final detail = json is Map ? json['detail'] : null;
+    return detail is String ? detail : null;
   }
 }

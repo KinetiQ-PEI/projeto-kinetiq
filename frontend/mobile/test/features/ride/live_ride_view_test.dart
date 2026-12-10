@@ -132,6 +132,17 @@ void main() {
     expect(find.text('✓ Ride ended'), findsNothing);
   });
 
+  testWidgets('an unexpected failure keeps the sheet open with an error and the ride kept', (tester) async {
+    app.trips.unexpected = StateError('boom');
+    await _riding(tester);
+    await _tap(tester, find.text('End ride'));
+    await _tap(tester, _confirmEnd);
+
+    expect(find.text("Something went wrong and the ride wasn't ended. Try again."), findsOneWidget);
+    expect(tester.widget<FilledButton>(_confirmEnd).onPressed, isNotNull);
+    expect((await app.rides.load())!.bikeId, 'MB-2026-074');
+  });
+
   testWidgets('a trip already ended elsewhere (409, bike no longer in use) counts as ended', (tester) async {
     app.trips.endError = ApiErrorKind.conflict;
     await _riding(tester);

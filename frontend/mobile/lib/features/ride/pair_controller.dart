@@ -73,6 +73,10 @@ class PairController extends Notifier<PairState> {
     } on ApiException catch (e) {
       if (!ref.mounted) return;
       state = _onError(e, code, start: false);
+    } on Object {
+      // Anything else (not an answer the app understands): never leave the card loading.
+      if (!ref.mounted) return;
+      state = PairFailed(PairError.failed, code);
     }
   }
 
@@ -89,6 +93,9 @@ class PairController extends Notifier<PairState> {
     } on ApiException catch (e) {
       if (!ref.mounted) return;
       state = _onError(e, bikeId, start: true);
+    } on Object {
+      if (!ref.mounted) return;
+      state = PairFailed(PairError.failed, bikeId);
     }
   }
 

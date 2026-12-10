@@ -10,6 +10,9 @@ class FakeAuthService implements AuthService {
   Session loginResult;
   String token = 'test-token';
   bool tokenExpired = false;
+
+  /// Thrown as is by [accessToken] (e.g. the phone's secure storage can't be read).
+  Object? tokenError;
   int loginCalls = 0;
   int logoutCalls = 0;
 
@@ -31,6 +34,7 @@ class FakeAuthService implements AuthService {
 
   @override
   Future<String> accessToken() async {
+    if (tokenError != null) throw tokenError!;
     if (tokenExpired) throw const ApiException(ApiErrorKind.unauthorized);
     return token;
   }

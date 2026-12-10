@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -73,6 +74,32 @@ void main() {
   test('a connection failure is a network error', () async {
     final api = _client((_) async => throw const SocketException('Connection refused'));
     expect(await _kindOf(api.getJson('/x')), ApiErrorKind.network);
+  });
+
+  test('a TLS failure is a network error', () async {
+    final api = _client((_) async => throw const HandshakeException('bad certificate'));
+    expect(await _kindOf(api.getJson('/x')), ApiErrorKind.network);
+  });
+
+  test('a 2xx answer that is not JSON (e.g. a web page) is a server error', () async {
+    final api = _client((_) async => http.Response('<!doctype html><html></html>', 200));
+    expect(await _kindOf(api.getJson('/x')), ApiErrorKind.server);
+  });
+
+  test('a 2xx JSON answer that is not an object is a server error', () async {
+    final api = _client((_) async => http.Response('[1, 2]', 200));
+    expect(await _kindOf(api.getJson('/x')), ApiErrorKind.server);
+  });
+
+  test('a token that cannot be read from the phone is a server error, without calling the API', () async {
+    var called = false;
+    final api = _client((_) async {
+      called = true;
+      return http.Response('{}', 200);
+    }, auth: FakeAuthService()..tokenError = PlatformException(code: 'read'));
+
+    expect(await _kindOf(api.getJson('/x')), ApiErrorKind.server);
+    expect(called, isFalse);
   });
 
   test('no answer within the timeout is a network error', () async {
