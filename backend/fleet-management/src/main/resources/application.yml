@@ -2,6 +2,23 @@ server:
   # A 8080 fica para a API Gateway (ver README do repositório)
   port: ${SERVER_PORT:8081}
 
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
 spring:
   application:
     name: fleet-management

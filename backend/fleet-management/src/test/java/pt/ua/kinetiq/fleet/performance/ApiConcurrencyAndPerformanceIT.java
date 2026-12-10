@@ -350,11 +350,11 @@ class ApiConcurrencyAndPerformanceIT {
                         clients, all.size(), rps, DEFAULT_P95_LIMIT_MS))
                 .append(p95LimitMs == 0 ? "Limite aplicado nesta execução: informativo (sem assert de latência).\n\n"
                         : String.format("Limite aplicado nesta execução: p95 < %d ms.\n\n", p95LimitMs))
-                .append("| Endpoint | Pedidos | p50 (ms) | p95 (ms) | máx (ms) |\n|---|---|---|---|---|\n");
-        ordered.forEach((endpoint, v) -> md.append(String.format("| `GET %s` | %d | %d | %d | %d |%n",
-                endpoint, v.size(), percentile(v, 50), percentile(v, 95), v.get(v.size() - 1))));
-        md.append(String.format("| **Todos** | %d | %d | %d | %d |%n",
-                all.size(), percentile(all, 50), percentile(all, 95), all.get(all.size() - 1)));
+                .append("| Endpoint | Pedidos | p50 (ms) | p95 (ms) | p99 (ms) | máx (ms) |\n|---|---|---|---|---|---|\n");
+        ordered.forEach((endpoint, v) -> md.append(String.format("| `GET %s` | %d | %d | %d | %d | %d |%n",
+                endpoint, v.size(), percentile(v, 50), percentile(v, 95), percentile(v, 99), v.get(v.size() - 1))));
+        md.append(String.format("| **Todos** | %d | %d | %d | %d | %d |%n",
+                all.size(), percentile(all, 50), percentile(all, 95), percentile(all, 99), all.get(all.size() - 1)));
         Path out = Path.of("target", "kiq52-performance.md");
         Files.createDirectories(out.getParent());
         Files.writeString(out, md);

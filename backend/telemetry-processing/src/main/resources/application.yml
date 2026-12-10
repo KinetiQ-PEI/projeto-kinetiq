@@ -2,6 +2,19 @@ server:
   # Porta interna do contentor; apenas o healthcheck do Compose a usa.
   port: 8080
 
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,kafka
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+
 spring:
   application:
     name: telemetry-processing

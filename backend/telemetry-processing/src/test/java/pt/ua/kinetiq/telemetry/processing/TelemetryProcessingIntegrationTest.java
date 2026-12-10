@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
@@ -40,6 +41,7 @@ import static org.assertj.core.api.Assertions.fail;
         // Em produção começa nas mensagens novas; aqui lê desde o início para não perder as do teste
         "spring.kafka.consumer.auto-offset-reset=earliest"
 })
+@AutoConfigureObservability
 @EmbeddedKafka(partitions = 3,
         topics = {TelemetryProcessingIntegrationTest.RAW, TelemetryProcessingIntegrationTest.PROCESSED,
                 TelemetryProcessingIntegrationTest.DLQ})
@@ -66,6 +68,17 @@ class TelemetryProcessingIntegrationTest {
         var response = rest.getForEntity("/actuator/health", String.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).contains("\"status\":\"UP\"");
+        assertThat(rest.getForEntity("/actuator/health/liveness", String.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(rest.getForEntity("/actuator/health/readiness", String.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void prometheusEndpointExportsMetrics() {
+        var response = rest.getForEntity("/actuator/prometheus", String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).contains("jvm_memory_used_bytes");
     }
 
     @BeforeEach
