@@ -9,6 +9,8 @@ RUN mvn -q -B package
 FROM confluentinc/cp-kafka-connect:8.0.2
 
 ARG JDBC_VERSION=10.8.4
+# InfluxDB Sink: licença de avaliação da Confluent. A 1.2.12 não verifica licença; antes de subir a versão,
+# ver docs/telemetry-storage.md, secção "Licença do InfluxDB Sink".
 ARG INFLUXDB_VERSION=1.2.12
 ARG MQTT_VERSION=12.1.2
 

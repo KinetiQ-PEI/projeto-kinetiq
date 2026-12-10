@@ -208,7 +208,7 @@ Os connectors ficam em `infra/kafka-connect/connectors/`. O que cada um tem de f
 
 | Connector | Lê de | Escreve em | Notas |
 |---|---|---|---|
-| InfluxDB Sink (`influxdb-sink-telemetry`) | `telemetry.device.processed` | `bike_telemetry` no bucket `telemetry` | InfluxDB Sink da Confluent, pela API v1: base de dados `telemetry`, utilizador `kafka-connect` (criado pelo script de setup). As SMTs `Flatten`, `ReplaceField`, `Cast` e `FieldToTag` (nossa) fazem do `bikeId` a tag `bike_id` e dos campos de `location` e `metrics` os fields da secção 2, sempre com os tipos dessa tabela |
+| InfluxDB Sink (`influxdb-sink-telemetry`) | `telemetry.device.processed` | `bike_telemetry` no bucket `telemetry` | InfluxDB Sink da Confluent 1.2.12 (licença de avaliação, ver [telemetry-storage.md](telemetry-storage.md#licença-do-influxdb-sink)), pela API v1: base de dados `telemetry`, utilizador `kafka-connect` (criado pelo script de setup). As SMTs `Flatten`, `ReplaceField`, `Cast` e `FieldToTag` (nossa) fazem do `bikeId` a tag `bike_id` e dos campos de `location` e `metrics` os fields da secção 2, sempre com os tipos dessa tabela |
 | JDBC Sink | `fleet.alerts` | tabela `alerts` | Upsert por `alert_id` |
 | JDBC Sink | `fleet.events.status` | tabela `fleet_events` | Insert por `event_id`; o evento inteiro em `payload` |
 

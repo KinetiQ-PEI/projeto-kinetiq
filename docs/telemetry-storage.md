@@ -119,10 +119,31 @@ apagado no fim. Só corre com `mvn verify`; o `mvn test` corre só os unitários
   recusado (conflito integer/float). Por isso a SMT `Cast` converte sempre `latitude`, `longitude`,
   `speed_kmh` e `odometer_km` para float e `battery_level` para inteiro: um `"speed": 0` entra como
   `0.0`. Uma bateria com decimais (`87.5`) é truncada para `87`, mas o schema já diz que é um inteiro.
-- **Licença do InfluxDB Sink:** é da Confluent, com a "Confluent Software Evaluation License" (para
-  avaliação, não é open source), e está deprecated (deixa de ter suporte com o fim do Confluent
-  Platform 8.2). A versão 1.2.12 não verifica licença: não cria o tópico `_confluent-command` nem tem a
-  opção `confluent.license`, por isso não para ao fim de 30 dias. Se for preciso trocar, o Telegraf
-  (MIT) lê do Kafka e escreve no InfluxDB com os mesmos nomes e tipos.
+- **Licença do InfluxDB Sink:** não é open source. Ver [a secção abaixo](#licença-do-influxdb-sink).
 - **Só bicicletas registadas** têm linha em `bike_positions` (chave estrangeira para `bikes`). No
   InfluxDB entram todas.
+
+## Licença do InfluxDB Sink
+
+**Decisão da equipa (10/12/2026): fica o InfluxDB Sink da Confluent, versão 1.2.12.**
+
+- A licença é a "Confluent Software Evaluation License": é para avaliação, não é open source.
+- A versão 1.2.12 não verifica licença: não cria o tópico `_confluent-command`, não tem a opção
+  `confluent.license` e não escreve nada sobre trial nos logs. Por isso não para ao fim de 30 dias.
+- Está deprecated: deixa de ter suporte quando acabar o suporte do Confluent Platform 8.2.
+
+**Lembretes:**
+
+- [ ] **Não subir a versão** (`INFLUXDB_VERSION` no `infra/kafka-connect/Dockerfile`) sem confirmar que
+  a nova versão também não pede licença. Versões mais recentes podem precisar de `confluent.license`.
+- [ ] **Depois de mudar a versão ou a imagem do Kafka Connect**, confirmar que continua sem licença:
+  ```bash
+  docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list | grep _confluent-command   # não deve aparecer nada
+  docker compose logs kafka-connect | grep -i -E "licen|trial"                                                                   # não deve aparecer nada
+  ```
+- [ ] **Antes da entrega final**, voltar a ver se a decisão se mantém (ex.: se o projeto passar a ser
+  público ou usado fora da UA).
+- [ ] **Se for preciso trocar**, a alternativa é o Telegraf (MIT): lê do Kafka (`kafka_consumer`), faz
+  o parse do JSON com o `bikeId` como tag e tipos fixos (`json_v2`), e escreve no InfluxDB pela API v1
+  com o mesmo utilizador. Tem de manter a measurement `bike_telemetry` e os nomes e tipos dos fields
+  ([data-model.md](data-model.md), secção 2), porque a task `telemetry_hourly_downsample` depende deles.
