@@ -6,7 +6,7 @@
 """Smoke test finito: Kafka Connect, MQTT -> processed e rejeição -> DLQ.
 
 Requer o Compose com os perfis app ativos. Corre no host, sem alterar conectores.
-Publica dois eventos com IDs únicos e termina com código 1 se faltar qualquer etapa.
+Publica vários eventos válidos e um inválido, correlacionados pelo eventId.
 """
 
 import argparse
@@ -133,7 +133,7 @@ def publish_messages(host, port, username, password, topic, payloads, timeout):
 
 
 def classify_record(message, valid_id, invalid_id, bike_id, mqtt_topic):
-    """Devolve 'valid'/'invalid' para os dois eventos desta execução, ou None."""
+    """Devolve 'valid'/'invalid' para os eventos desta execução, ou None."""
     if message.error():
         raise RuntimeError(f"Erro ao ler Kafka: {message.error()}")
     try:
@@ -143,9 +143,10 @@ def classify_record(message, valid_id, invalid_id, bike_id, mqtt_topic):
     if not isinstance(event, dict):
         return None
     event_id = event.get("eventId")
-    if event_id not in (valid_id, invalid_id):
+    valid_ids = {valid_id} if isinstance(valid_id, str) else valid_id
+    if event_id not in valid_ids and event_id != invalid_id:
         return None
-    if event_id == valid_id:
+    if event_id in valid_ids:
         if message.topic() != PROCESSED_TOPIC or message.key() != bike_id.encode():
             raise RuntimeError(f"Evento válido no tópico/chave errados: {message.topic()}")
         return "valid"
@@ -158,21 +159,44 @@ def classify_record(message, valid_id, invalid_id, bike_id, mqtt_topic):
     return "invalid"
 
 
-def wait_for_results(consumer, valid_id, invalid_id, bike_id, mqtt_topic, deadline):
-    seen = set()
-    while time.monotonic() < deadline and seen != {"valid", "invalid"}:
+def wait_for_results(consumer, valid_ids, invalid_id, bike_id, mqtt_topic, deadline,
+                     settle_seconds=2):
+    valid_ids = {valid_ids} if isinstance(valid_ids, str) else set(valid_ids)
+    seen_valid = set()
+    seen_invalid = False
+    duplicates = 0
+    settle_deadline = None
+    while time.monotonic() < deadline:
         try:
             message = consumer.poll(min(1, max(0, deadline - time.monotonic())))
         except Exception as error:
             raise RuntimeError(f"Falha ao consumir Kafka: {error}") from error
         if message is not None:
-            match = classify_record(message, valid_id, invalid_id, bike_id, mqtt_topic)
+            match = classify_record(message, valid_ids, invalid_id, bike_id, mqtt_topic)
             if match is not None:
-                seen.add(match)
+                event_id = json.loads(message.value())["eventId"]
+                if match == "valid":
+                    if event_id in seen_valid:
+                        duplicates += 1
+                    seen_valid.add(event_id)
+                else:
+                    if seen_invalid:
+                        duplicates += 1
+                    seen_invalid = True
                 print(f"[OK] {match}: {message.topic()} partition={message.partition()} offset={message.offset()}")
-    missing = {"valid", "invalid"} - seen
-    if missing:
-        raise RuntimeError(f"Timeout à espera de {', '.join(sorted(missing))}")
+        if seen_valid == valid_ids and seen_invalid:
+            if settle_deadline is None:
+                settle_deadline = time.monotonic() + settle_seconds
+            if time.monotonic() >= settle_deadline:
+                break
+    missing = valid_ids - seen_valid
+    if missing or not seen_invalid:
+        raise RuntimeError(f"Timeout: {len(missing)} eventos válidos em falta; DLQ recebida={seen_invalid}")
+    if duplicates:
+        raise RuntimeError(f"Foram observados {duplicates} eventos duplicados")
+    return {"valid_published": len(valid_ids), "valid_processed": len(seen_valid),
+            "valid_loss_rate": 0.0, "duplicates": duplicates,
+            "duplicate_rate": 0.0, "invalid_in_dlq": seen_invalid}
 
 
 def make_events(bike_id):
@@ -203,8 +227,10 @@ def main():
     parser.add_argument("--bike-id", default="MB-2026-999")
     parser.add_argument("--ready-timeout", type=float, default=60)
     parser.add_argument("--message-timeout", type=float, default=60)
+    parser.add_argument("--valid-count", type=int, default=20)
+    parser.add_argument("--report", type=Path, default=Path("target/kiq47-smoke.json"))
     args = parser.parse_args()
-    if not (1 <= args.mqtt_port <= 65535) or args.ready_timeout <= 0 or args.message_timeout <= 0:
+    if not (1 <= args.mqtt_port <= 65535) or args.ready_timeout <= 0 or args.message_timeout <= 0 or args.valid_count < 1:
         parser.error("porta e timeouts devem ser positivos")
     if args.mqtt_password and not args.mqtt_username:
         parser.error("--mqtt-password requer --mqtt-username")
@@ -216,6 +242,11 @@ def main():
     valid, invalid = make_events(args.bike_id)
     if not validator.is_valid(valid) or validator.is_valid(invalid):
         parser.error("bike ID inválido ou payloads não correspondem ao schema de telemetria")
+    valid_events = [valid]
+    for _ in range(args.valid_count - 1):
+        event = dict(valid)
+        event["eventId"] = str(uuid4())
+        valid_events.append(event)
     mqtt_topic = f"kinetiq/bikes/{args.bike_id}/telemetry"
 
     consumer = None
@@ -226,11 +257,14 @@ def main():
         print(f"[OK] Kafka Connect: {connectors} conectores, {tasks} tasks RUNNING")
         consumer = consumer_from_current_end(args.kafka_bootstrap, args.ready_timeout)
         publish_messages(args.mqtt_host, args.mqtt_port, args.mqtt_username,
-                         args.mqtt_password, mqtt_topic, (valid, invalid), args.ready_timeout)
-        wait_for_results(consumer, valid["eventId"], invalid["eventId"],
-                         args.bike_id, mqtt_topic, time.monotonic() + args.message_timeout)
+                         args.mqtt_password, mqtt_topic, (*valid_events, invalid), args.ready_timeout)
+        report = wait_for_results(consumer, {event["eventId"] for event in valid_events}, invalid["eventId"],
+                                  args.bike_id, mqtt_topic, time.monotonic() + args.message_timeout)
         connectors, tasks = check_connector_tasks(args.connect_url, min(5, args.ready_timeout))
         print(f"[OK] Kafka Connect após publicação: {connectors} conectores, {tasks} tasks RUNNING")
+        report.update({"connectors_running": connectors, "tasks_running": tasks})
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         return 0
     except (OSError, RuntimeError, TimeoutError) as error:
         print(f"[FALHA] {error}", file=sys.stderr)

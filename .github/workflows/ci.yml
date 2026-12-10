@@ -164,7 +164,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Build service images via Compose
-        run: docker compose --env-file .env.example --profile app --profile simulation build
+        run: docker compose --env-file .env.example --profile app --profile simulation --profile monitoring build
 
       - name: Set up Python ${{ env.PYTHON_VERSION }}
         uses: actions/setup-python@v5
@@ -180,15 +180,72 @@ jobs:
         run: docker compose --env-file .env.example up -d --wait --wait-timeout 120 influxdb
 
       - name: Start ingestion pipeline
-        run: docker compose --env-file .env.example --profile app up -d kafka-connect-init telemetry-processing
+        run: docker compose --env-file .env.example --profile app up -d --wait --wait-timeout 180 kafka-connect-init telemetry-processing
+
+      - name: Start monitoring and validate alert rules
+        run: |
+          python -m json.tool infra/monitoring/grafana/kinetiq.json > /dev/null
+          docker compose --env-file .env.example --profile app --profile monitoring up -d metrics-exporter prometheus alertmanager alert-receiver
+          docker compose --env-file .env.example --profile monitoring exec -T prometheus promtool check rules /etc/prometheus/alerts.yml
+          docker compose --env-file .env.example --profile monitoring exec -T alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
 
       - name: Verify connector tasks, processed telemetry and DLQ
         run: python tools/smoke_test_pipeline.py --ready-timeout 120 --message-timeout 90
+
+      - name: Measure ingestion loss, duplicates and latency
+        run: |
+          mkdir -p target
+          python tools/validate_ingestion.py --expected-per-bike 10 --min-bikes 5 --interval 0.5 --max-latency-ms 1000 --duration 45 --idle 4 --settle-seconds 2 > target/kiq47-ingestion.log 2>&1 &
+          validator_pid=$!
+          sleep 2
+          SIM_BIKE_YEAR=2026 SIM_INTERVAL_SECONDS=0.5 python simulator/publisher.py --messages-per-bike 10
+          wait "$validator_pid"
+          cat target/kiq47-ingestion.log
+
+      - name: Verify live monitoring samples
+        run: |
+          docker compose --env-file .env.example --profile monitoring exec -T metrics-exporter python -c "import urllib.request; data=urllib.request.urlopen('http://localhost:9108/metrics', timeout=20).read().decode(); assert 'kinetiq_connect_task_running' in data and 'kinetiq_kafka_consumer_lag' in data and 'kinetiq_service_healthy' in data"
+          docker compose --env-file .env.example --profile app exec -T telemetry-processing curl -fsS http://localhost:9091/actuator/prometheus | grep 'kinetiq_telemetry_processed_total'
+          docker compose --env-file .env.example --profile app exec -T telemetry-processing curl -fsS http://localhost:9091/actuator/prometheus | grep 'kinetiq_telemetry_dlq_total'
 
       - name: Show pipeline logs on failure
         if: failure()
         run: docker compose --env-file .env.example --profile app logs --no-color --tail=100 mosquitto kafka kafka-connect kafka-connect-init telemetry-processing influxdb
 
+      - name: Upload ingestion stability baseline
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiq47-ingestion-metrics
+          path: |
+            target/kiq47-ingestion.json
+            target/kiq47-ingestion.log
+            target/kiq47-smoke.json
+          if-no-files-found: ignore
+
       - name: Stop smoke test services
         if: always()
-        run: docker compose --env-file .env.example --profile app down -v
+        run: docker compose --env-file .env.example --profile app --profile monitoring down -v
+
+  ci-stability-baseline:
+    name: CI Success & Duration Baseline
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Collect completed workflow metrics
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/ci_metrics.py
+      - name: Upload CI baseline
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiq47-ci-metrics
+          path: target/kiq47-ci-metrics.json

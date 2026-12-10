@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import sys
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -32,8 +33,33 @@ class Message:
     def headers(self):
         return self._headers
 
+    def partition(self):
+        return 0
+
+    def offset(self):
+        return 0
+
 
 class SmokeTestChecks(unittest.TestCase):
+    def test_batch_checks_every_processed_id_and_rejects_duplicates(self):
+        class Consumer:
+            def __init__(self, messages):
+                self.messages = iter(messages)
+
+            def poll(self, timeout):
+                return next(self.messages, None)
+
+        topic = "kinetiq/bikes/MB-2026-999/telemetry"
+        valid_a = Message(smoke.PROCESSED_TOPIC, b"MB-2026-999", "a")
+        valid_b = Message(smoke.PROCESSED_TOPIC, b"MB-2026-999", "b")
+        invalid = Message(smoke.DLQ_TOPIC, topic.encode(), "bad",
+                          [(smoke.REJECTION_REASON_HEADER, b"SCHEMA_VIOLATION")])
+        args = ({"a", "b"}, "bad", "MB-2026-999", topic, time.monotonic() + 1)
+        report = smoke.wait_for_results(Consumer([valid_a, valid_b, invalid]), *args, settle_seconds=0)
+        self.assertEqual(report["valid_processed"], 2)
+        with self.assertRaisesRegex(RuntimeError, "duplicados"):
+            smoke.wait_for_results(Consumer([valid_a, valid_a, valid_b, invalid]), *args, settle_seconds=0)
+
     def test_reads_only_offsets_after_the_initial_high_watermarks(self):
         class TopicPartition:
             def __init__(self, topic, partition, offset=None):
