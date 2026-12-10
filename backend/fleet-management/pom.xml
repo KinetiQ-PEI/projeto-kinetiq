@@ -19,6 +19,9 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- A 1.21.3 do Spring Boot 3.5.6 não fala com o Docker 29 ("client version 1.32 is too old")
+             e os testes com Docker eram saltados sem aviso. A 1.21.4 corrige isso. -->
+        <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
 
     <dependencies>
