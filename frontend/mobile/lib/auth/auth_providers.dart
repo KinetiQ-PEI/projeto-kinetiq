@@ -45,6 +45,10 @@ class SessionController extends AsyncNotifier<Session?> {
     await ref.read(authServiceProvider).logout();
     state = const AsyncData(null);
   }
+
+  /// The API said the session can't be used any more (AuthService.accessToken already dropped the
+  /// tokens): show the sign-in screen without opening Keycloak's sign-out page.
+  void expired() => state = const AsyncData(null);
 }
 
 final sessionProvider = AsyncNotifierProvider<SessionController, Session?>(SessionController.new);

@@ -5,7 +5,10 @@ import 'package:kinetiq_rider/theme/app_theme.dart';
 import 'package:kinetiq_rider/widgets/sample_data_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/device_fakes.dart';
+
 Widget _app() => ProviderScope(
+      overrides: deviceFakes(),
       child: MaterialApp.router(
         theme: buildTheme(Brightness.light, useGoogleFonts: false),
         routerConfig: buildRouter(),

@@ -1,0 +1,41 @@
+import 'package:kinetiq_rider/api/api_exception.dart';
+import 'package:kinetiq_rider/bikes/bike_models.dart';
+import 'package:kinetiq_rider/bikes/bike_status_repository.dart';
+import 'package:kinetiq_rider/rides/trip_repository.dart';
+
+/// Bike states for tests: a bike that isn't in [states] is a 404; [error] makes every call fail.
+class FakeBikeStatusRepository implements BikeStatusRepository {
+  FakeBikeStatusRepository([this.states = const {}]);
+
+  final Map<String, BikeState> states;
+  ApiErrorKind? error;
+
+  @override
+  Future<BikeStatus> fetch(String bikeId) async {
+    if (error != null) throw ApiException(error!);
+    final state = states[bikeId];
+    if (state == null) throw const ApiException(ApiErrorKind.notFound, status: 404);
+    return BikeStatus(bikeId: bikeId, state: state, allowedEvents: {if (state == BikeState.available) 'START_TRIP'});
+  }
+}
+
+class FakeTripRepository implements TripRepository {
+  final List<String> started = [];
+  final List<String> ended = [];
+  ApiErrorKind? startError;
+  ApiErrorKind? endError;
+
+  @override
+  Future<BikeStatus> start(String bikeId) async {
+    if (startError != null) throw ApiException(startError!);
+    started.add(bikeId);
+    return BikeStatus(bikeId: bikeId, state: BikeState.inUse, allowedEvents: const {'END_TRIP'});
+  }
+
+  @override
+  Future<BikeStatus> end(String bikeId) async {
+    if (endError != null) throw ApiException(endError!);
+    ended.add(bikeId);
+    return BikeStatus(bikeId: bikeId, state: BikeState.available, allowedEvents: const {'START_TRIP'});
+  }
+}

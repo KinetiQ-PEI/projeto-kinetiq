@@ -5,10 +5,11 @@ import 'package:kinetiq_rider/auth/auth_providers.dart';
 import 'package:kinetiq_rider/auth/session.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/device_fakes.dart';
 import '../support/fake_auth_service.dart';
 
 Widget _app(FakeAuthService auth) => ProviderScope(
-      overrides: [authServiceProvider.overrideWithValue(auth)],
+      overrides: [authServiceProvider.overrideWithValue(auth), ...deviceFakes()],
       child: const KinetiqRiderApp(useGoogleFonts: false),
     );
 
