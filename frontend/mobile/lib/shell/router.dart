@@ -76,7 +76,7 @@ class _SignedInShell extends ConsumerWidget {
       onAvatarTap: session == null
           ? null
           : () => showAccountSheet(context, session,
-              onSignOut: () => ref.read(sessionProvider.notifier).logout()),
+              rideInProgress: ride != null, onSignOut: () => ref.read(sessionProvider.notifier).logout()),
       child: shell,
     );
   }

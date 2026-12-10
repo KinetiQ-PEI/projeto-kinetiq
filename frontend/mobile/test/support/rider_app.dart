@@ -22,6 +22,7 @@ class RiderApp {
   final trips = FakeTripRepository();
   final telemetry = FakeLiveTelemetry();
   final storage = MemoryStore();
+  final auth = FakeAuthService(restored: const Session(name: 'Rui Rider', initials: 'RR'));
   late final rides = ActiveRideStore(storage);
 
   /// The app's "now"; tests move it forward by hand.
@@ -39,7 +40,7 @@ class RiderApp {
 
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        authServiceProvider.overrideWithValue(FakeAuthService(restored: const Session(name: 'Rui Rider', initials: 'RR'))),
+        authServiceProvider.overrideWithValue(auth),
         secureStoreProvider.overrideWithValue(storage),
         qrScannerProvider.overrideWithValue(FakeScanner().builder),
         bikeStatusRepositoryProvider.overrideWithValue(status),

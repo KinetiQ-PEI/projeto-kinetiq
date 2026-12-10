@@ -197,10 +197,16 @@ class RideController extends Notifier<RideViewState> {
 final rideControllerProvider =
     NotifierProvider.autoDispose.family<RideController, RideViewState, ActiveRide>(RideController.new);
 
-/// The summary of the ride that just ended, or null.
+/// The summary of the ride that just ended, or null. Gone once the rider is signed out, so the next
+/// rider on this phone doesn't see it.
 class RideSummaryController extends Notifier<RideSummary?> {
   @override
-  RideSummary? build() => null;
+  RideSummary? build() {
+    ref.listen(sessionProvider, (_, session) {
+      if (session.hasValue && session.value == null) state = null;
+    });
+    return null;
+  }
 
   void show(RideSummary summary) => state = summary;
 
