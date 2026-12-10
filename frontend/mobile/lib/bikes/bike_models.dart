@@ -40,6 +40,9 @@ class BikeStatus {
   final Set<String> allowedEvents;
 }
 
+/// Range at Eco assist for a battery level (app.js riderRange).
+int rangeKm(int battery) => (battery * 0.62).round();
+
 /// Model, hub and battery shown when pairing. [battery] is null when it is not known.
 class BikeDetails {
   const BikeDetails({required this.model, required this.hub, required this.battery, required this.isSample});

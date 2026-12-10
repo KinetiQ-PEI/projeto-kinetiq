@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/api_exception.dart';
+import '../../bikes/bike_models.dart';
 import '../../rides/active_ride_store.dart';
 import '../../rides/live_telemetry_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/pill.dart';
 import '../../widgets/sample_data_badge.dart';
-import 'pair_view.dart' show rangeKm;
+import '../../widgets/stat_label.dart';
 import 'ride_controller.dart';
 
 /// "12 min · 2.6 km"
@@ -48,7 +50,7 @@ class LiveRideView extends ConsumerWidget {
               ],
             ),
           ),
-          _Pill(text: 'Assist · Eco', bg: c.primarySoft, fg: c.primary),
+          TextPill('Assist · Eco', background: c.primarySoft, foreground: c.primary),
         ],
       ),
       if (reading?.isSample ?? false) ...[
@@ -61,7 +63,7 @@ class LiveRideView extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
         child: Column(
           children: [
-            const _Label('Speed'),
+            const StatLabel('Speed'),
             _ShrinkToFit(
               alignment: Alignment.center,
               child: Row(
@@ -101,7 +103,7 @@ class LiveRideView extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const _Label('Battery'),
+                    const StatLabel('Battery'),
                     const SizedBox(height: 6),
                     _ShrinkToFit(
                       child: Text(
@@ -139,7 +141,7 @@ class LiveRideView extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const _Label('Range'),
+                    const StatLabel('Range'),
                     const SizedBox(height: 6),
                     _ShrinkToFit(
                       child: Row(
@@ -258,36 +260,6 @@ class _ShrinkToFit extends StatelessWidget {
   Widget build(BuildContext context) => FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child);
 }
 
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text.toUpperCase(),
-    style: Theme.of(context).textTheme.titleLarge
-        ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.7, color: AppColors.of(context).muted),
-  );
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({required this.text, required this.bg, required this.fg});
-
-  final String text;
-  final Color bg;
-  final Color fg;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-    child: Text(
-      text,
-      style: TextStyle(color: fg, fontSize: 13, fontWeight: FontWeight.w700),
-    ),
-  );
-}
 
 class _LinkBanner extends StatelessWidget {
   const _LinkBanner({required this.link, required this.ageSeconds});

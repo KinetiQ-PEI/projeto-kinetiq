@@ -7,6 +7,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/page_heading.dart';
 import '../../widgets/sample_data_badge.dart';
+import '../../widgets/stat_label.dart';
 import '../../widgets/state_badge.dart';
 import 'pair_controller.dart';
 
@@ -26,9 +27,6 @@ final qrScannerProvider = Provider<QrScannerBuilder>((ref) => (context, onCode) 
         ),
       ),
     ));
-
-/// Range at Eco assist (app.js riderRange).
-int rangeKm(int battery) => (battery * 0.62).round();
 
 /// "Pair a bike" (rider-pair.html): scan or type the code, see the bike, start the ride.
 class PairView extends ConsumerStatefulWidget {
@@ -286,6 +284,7 @@ class _FoundSection extends StatelessWidget {
   }
 }
 
+/// Battery or range inside the bike card (no card of its own, unlike StatTile).
 class _Stat extends StatelessWidget {
   const _Stat({required this.label, required this.value, required this.color});
 
@@ -295,13 +294,11 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
     final heading = Theme.of(context).textTheme.titleLarge;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(),
-            style: heading?.copyWith(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.7, color: c.muted)),
+        StatLabel(label),
         Text(value,
             style: heading?.copyWith(
               fontSize: 32,

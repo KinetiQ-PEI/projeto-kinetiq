@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../rides/live_telemetry_repository.dart';
 import '../theme/app_colors.dart';
+import 'pill.dart';
 
 /// Header chip during a ride: Live, out of date or offline (rider-ride.html, data-live-chip).
 class LiveChip extends StatelessWidget {
@@ -19,9 +20,9 @@ class LiveChip extends StatelessWidget {
     };
     return Semantics(
       liveRegion: true,
-      child: Container(
+      child: Pill(
+        color: bg,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(9999)),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/page_heading.dart';
+import '../../widgets/pill.dart';
 
 /// "My trips". There is no mockup and no rider endpoint for trip history yet, so for now it is an
 /// empty state; the list will use ImpactRepository-style data once the backend exposes the trips.
@@ -29,14 +30,7 @@ class TripsScreen extends StatelessWidget {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.ink),
               ),
               const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: c.neutralSoft, borderRadius: BorderRadius.circular(999)),
-                child: Text(
-                  'Coming soon',
-                  style: TextStyle(color: c.neutral, fontSize: 13, fontWeight: FontWeight.w700),
-                ),
-              ),
+              TextPill('Coming soon', background: c.neutralSoft, foreground: c.neutral),
             ],
           ),
         ),

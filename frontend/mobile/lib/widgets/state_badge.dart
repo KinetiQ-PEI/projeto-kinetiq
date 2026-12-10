@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bikes/bike_models.dart';
 import '../theme/app_colors.dart';
+import 'pill.dart';
 
 /// Bike state pill (RIDER_BADGE in the mockups' app.js).
 class StateBadge extends StatelessWidget {
@@ -25,10 +26,6 @@ class StateBadge extends StatelessWidget {
       BikeState.inMaintenance => (c.warningSoft, c.warning),
       BikeState.retired => (c.neutralSoft, c.neutral),
     };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-      child: Text(label(state), style: TextStyle(color: fg, fontSize: 13, fontWeight: FontWeight.w700)),
-    );
+    return TextPill(label(state), background: bg, foreground: fg);
   }
 }

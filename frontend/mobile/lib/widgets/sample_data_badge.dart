@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
+import 'pill.dart';
 
 /// Marks values that come from sample data, not from the API (like the web DraftNotice), so
 /// nobody takes them for real fleet data.
@@ -13,12 +14,8 @@ class SampleDataBadge extends StatelessWidget {
     return Semantics(
       label: 'Sample data: not from the KinetiQ API yet',
       excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: c.warningSoft,
-          borderRadius: BorderRadius.circular(9999),
-        ),
+      child: Pill(
+        color: c.warningSoft,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
