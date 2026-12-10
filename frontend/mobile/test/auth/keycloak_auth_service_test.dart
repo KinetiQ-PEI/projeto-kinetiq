@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_appauth/flutter_appauth.dart';
@@ -22,12 +23,21 @@ String _idToken(Map<String, Object> claims) {
 
 final _riderIdToken = _idToken({'given_name': 'Rider', 'family_name': 'Rider', 'name': 'Rider Rider'});
 
+/// What flutter_appauth throws when the token request fails: [error] is Keycloak's OAuth error
+/// (null when Keycloak never answered, e.g. no connection).
+FlutterAppAuthPlatformException _appAuthError({String? error, String? description}) =>
+    FlutterAppAuthPlatformException(
+      code: 'token_failed',
+      platformErrorDetails: FlutterAppAuthPlatformErrorDetails(error: error, errorDescription: description),
+    );
+
 class _FakeAppAuth implements FlutterAppAuth {
   AuthorizationTokenRequest? loginRequest;
   final List<TokenRequest> refreshRequests = [];
   EndSessionRequest? endSessionRequest;
   TokenResponse? refreshResult;
   Object? refreshError;
+  bool refreshHangs = false;
   DateTime loginExpiry = DateTime.utc(2026, 12, 10, 10, 15);
 
   @override
@@ -40,6 +50,7 @@ class _FakeAppAuth implements FlutterAppAuth {
   @override
   Future<TokenResponse> token(TokenRequest request) async {
     refreshRequests.add(request);
+    if (refreshHangs) return Completer<TokenResponse>().future;
     if (refreshError != null) throw refreshError!;
     return refreshResult!;
   }
@@ -127,17 +138,51 @@ void main() {
     expect(appAuth.refreshRequests.last.refreshToken, 'refresh-2');
   });
 
-  test('a refresh that fails means signing in again', () async {
+  test('a refresh Keycloak refuses (session over) means signing in again', () async {
     final s = service();
     await s.login();
     now = appAuth.loginExpiry;
-    appAuth.refreshError = Exception('invalid_grant');
+    appAuth.refreshError = _appAuthError(error: FlutterAppAuthOAuthError.invalidGrant);
 
     await expectLater(
       s.accessToken(),
       throwsA(isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.unauthorized)),
     );
     expect(await s.restore(), isNull);
+  });
+
+  test('a refresh without a connection is a network error and keeps the session', () async {
+    final s = service();
+    await s.login();
+    now = appAuth.loginExpiry;
+    appAuth.refreshError = _appAuthError(description: 'Network error');
+
+    await expectLater(
+      s.accessToken(),
+      throwsA(isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.network)),
+    );
+    expect(await s.restore(), isNotNull);
+
+    // Back online: the same refresh token still works.
+    appAuth.refreshError = null;
+    appAuth.refreshResult =
+        TokenResponse('access-2', 'refresh-1', now.add(const Duration(minutes: 15)), null, 'Bearer', null, null);
+    expect(await s.accessToken(), 'access-2');
+    expect(appAuth.refreshRequests.last.refreshToken, 'refresh-1');
+  });
+
+  test('a refresh that never answers is a network error and keeps the session', () async {
+    final s = KeycloakAuthService(appAuth, store, _config,
+        now: () => now, refreshTimeout: const Duration(milliseconds: 10));
+    await s.login();
+    now = appAuth.loginExpiry;
+    appAuth.refreshHangs = true;
+
+    await expectLater(
+      s.accessToken(),
+      throwsA(isA<ApiException>().having((e) => e.kind, 'kind', ApiErrorKind.network)),
+    );
+    expect(await s.restore(), isNotNull);
   });
 
   test('without a session there is no token', () async {

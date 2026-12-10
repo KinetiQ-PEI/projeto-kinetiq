@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_appauth/flutter_appauth.dart';
@@ -11,7 +12,8 @@ import 'session.dart';
 /// Sign-in with Keycloak (authorization code + PKCE) through the system browser (AppAuth).
 /// Tokens stay on the phone in [SecureStore]; the access token is refreshed when it is about to expire.
 class KeycloakAuthService implements AuthService {
-  KeycloakAuthService(this._appAuth, this._store, this._config, {DateTime Function()? now})
+  KeycloakAuthService(this._appAuth, this._store, this._config,
+      {DateTime Function()? now, this.refreshTimeout = const Duration(seconds: 10)})
       : _now = now ?? DateTime.now;
 
   /// Must match the client's redirect URI in infra/keycloak/kinetiq-realm.json and the
@@ -31,6 +33,9 @@ class KeycloakAuthService implements AuthService {
   final SecureStore _store;
   final AppConfig _config;
   final DateTime Function() _now;
+
+  /// A refresh with no answer by then is a network error, like an API call (ApiClient.timeout).
+  final Duration refreshTimeout;
 
   @override
   Future<Session?> restore() async {
@@ -80,21 +85,31 @@ class KeycloakAuthService implements AuthService {
 
     final refresh = await _store.read(_refreshKey);
     if (refresh == null) throw const ApiException(ApiErrorKind.unauthorized);
+    final TokenResponse response;
     try {
-      final response = await _appAuth.token(TokenRequest(
-        _config.keycloakClientId,
-        redirectUrl,
-        issuer: _config.keycloakIssuer,
-        refreshToken: refresh,
-        scopes: scopes,
-        allowInsecureConnections: true,
-      ));
-      await _save(response);
-      return response.accessToken!;
-    } on Object {
-      await _clear();
-      throw const ApiException(ApiErrorKind.unauthorized);
+      response = await _appAuth
+          .token(TokenRequest(
+            _config.keycloakClientId,
+            redirectUrl,
+            issuer: _config.keycloakIssuer,
+            refreshToken: refresh,
+            scopes: scopes,
+            allowInsecureConnections: true,
+          ))
+          .timeout(refreshTimeout);
+    } on FlutterAppAuthPlatformException catch (e) {
+      if (e.platformErrorDetails.error == FlutterAppAuthOAuthError.invalidGrant) {
+        // Keycloak says the refresh token is no good any more (session ended): sign in again.
+        await _clear();
+        throw const ApiException(ApiErrorKind.unauthorized);
+      }
+      // Anything else (offline, Keycloak down): keep the session, the rider can try again.
+      throw const ApiException(ApiErrorKind.network);
+    } on TimeoutException {
+      throw const ApiException(ApiErrorKind.network);
     }
+    await _save(response);
+    return response.accessToken!;
   }
 
   Future<void> _save(TokenResponse response) async {
