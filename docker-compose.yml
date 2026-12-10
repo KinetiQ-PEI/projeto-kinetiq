@@ -281,8 +281,8 @@ services:
       DB_USER: ${POSTGRES_USER:-kinetiq}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-kinetiq}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      # Issuer dos tokens é sempre localhost:8180; as chaves vêm pela rede interna
-      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/kinetiq
+      # Issuer dos tokens = endereço público do Keycloak (KEYCLOAK_PUBLIC_URL); as chaves vêm pela rede interna
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/kinetiq
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/kinetiq/protocol/openid-connect/certs
     restart: unless-stopped
 
@@ -308,8 +308,9 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_HEALTH_ENABLED: "true"
-      # Tokens emitidos com issuer http://localhost:8180; os serviços internos usam keycloak:8080
-      KC_HOSTNAME: http://localhost:8180
+      # Endereço público (issuer dos tokens); os serviços internos usam keycloak:8080.
+      # Para um telemóvel real, KEYCLOAK_PUBLIC_URL=http://<IP do PC>:8180 no .env (docs/mobile-iphone.md)
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]

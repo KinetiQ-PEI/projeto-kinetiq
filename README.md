@@ -255,7 +255,7 @@ Os serviços leem o papel de `realm_access.roles` e o id de quem pede do `sub` d
 
 ### App móvel do rider (KIQ-48)
 
-App Flutter (Android) do rider, em `frontend/mobile/`. Como correr e o que usa dados reais ou de exemplo está em [docs/mobile-app.md](docs/mobile-app.md).
+App Flutter (Android e iOS) do rider, em `frontend/mobile/`. Como correr e o que usa dados reais ou de exemplo está em [docs/mobile-app.md](docs/mobile-app.md); num iPhone real, em [docs/mobile-iphone.md](docs/mobile-iphone.md).
 
 ### Ligar um serviço Spring Boot
 

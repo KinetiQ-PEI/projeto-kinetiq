@@ -1,6 +1,6 @@
 # App móvel do Rider (KIQ-48)
 
-App Flutter (só Android, por agora) para o rider: emparelhar uma bicicleta por QR ou código, ver a viagem
+App Flutter (Android e iOS) para o rider: emparelhar uma bicicleta por QR ou código, ver a viagem
 ao vivo, terminá-la (ou reportar uma avaria) e ver o CO₂ poupado. Código em
 [frontend/mobile](../frontend/mobile); ecrãs feitos a partir das [mockups](mockups/mobile-app/).
 
@@ -12,7 +12,8 @@ ao vivo, terminá-la (ou reportar uma avaria) e ver o CO₂ poupado. Código em
 
 ## Correr
 
-Requisitos: Flutter 3.50+, Android SDK e um emulador (o nosso chama-se `kinetiq`).
+Requisitos: Flutter 3.50+, Android SDK e um emulador (o nosso chama-se `kinetiq`). Para um iPhone real
+(precisa de um Mac), ver [mobile-iphone.md](mobile-iphone.md).
 
 ```bash
 docker compose --profile app up -d --build fleet-management   # na raiz: Postgres, Kafka, Keycloak e a API
