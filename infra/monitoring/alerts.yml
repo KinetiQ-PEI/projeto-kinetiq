@@ -1,0 +1,49 @@
+groups:
+  - name: kinetiq-stability
+    rules:
+      - alert: KinetiqServiceUnavailable
+        expr: up{job=~"fleet-management|telemetry-processing|pipeline"} == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: KinetiqServiceUnhealthy
+        expr: kinetiq_service_healthy == 0 or kinetiq_mqtt_broker_up == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: KinetiqApi5xxRateHigh
+        expr: sum(rate(http_server_requests_seconds_count{job="fleet-management",uri=~"/bikes.*|/fleet.*|/zones.*|/alerts.*|/maintenance-tickets.*",status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job="fleet-management",uri=~"/bikes.*|/fleet.*|/zones.*|/alerts.*|/maintenance-tickets.*"}[5m])), 0.001) > 0.005
+        for: 5m
+        labels: {severity: warning}
+      - alert: KinetiqApiP95High
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="fleet-management",uri=~"/bikes.*|/fleet.*|/zones.*|/alerts.*|/maintenance-tickets.*"}[5m]))) > 0.35
+        for: 5m
+        labels: {severity: warning}
+      - alert: KinetiqApiP99High
+        expr: histogram_quantile(0.99, sum by (le) (rate(http_server_requests_seconds_bucket{job="fleet-management",uri=~"/bikes.*|/fleet.*|/zones.*|/alerts.*|/maintenance-tickets.*"}[5m]))) > 0.5
+        for: 5m
+        labels: {severity: warning}
+      - alert: KinetiqConnectTaskFailed
+        expr: kinetiq_connect_task_running == 0 or kinetiq_connect_connector_running == 0 or kinetiq_connect_tasks_total == 0 or kinetiq_connect_connectors_total == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: KinetiqKafkaLagHigh
+        expr: kinetiq_kafka_consumer_lag > 500
+        for: 5m
+        labels: {severity: warning}
+      - alert: KinetiqKafkaOffsetsUnknown
+        expr: kinetiq_kafka_consumer_offsets_known == 0
+        for: 5m
+        labels: {severity: warning}
+      - alert: KinetiqDlqRateHigh
+        expr: sum(rate(kinetiq_telemetry_dlq_total[5m])) / clamp_min(sum(rate(kinetiq_telemetry_processed_total[5m])) + sum(rate(kinetiq_telemetry_dlq_total[5m])), 0.001) > 0.02
+        for: 5m
+        labels: {severity: warning}
+      - alert: KinetiqFleetEventPublishFailed
+        expr: increase(kinetiq_fleet_event_publish_failures_total[5m]) > 0
+        labels: {severity: critical}
+      - alert: KinetiqFleetInvariantViolation
+        expr: kinetiq_fleet_invariant_violations != 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: KinetiqFleetPositionDiscarded
+        expr: sum(increase(kinetiq_fleet_position_discarded_total[5m])) > 0
+        labels: {severity: critical}

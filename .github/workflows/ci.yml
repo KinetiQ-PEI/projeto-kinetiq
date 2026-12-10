@@ -1,0 +1,251 @@
+name: KinetiQ CI & Stability Checks
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '21'
+  NODE_VERSION: '22'
+  PYTHON_VERSION: '3.13'
+
+jobs:
+  infra-validation:
+    name: Validate Docker Compose & Env Templates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify environment templates exist
+        run: |
+          test -f .env.example
+          test -f frontend/web/.env.example
+
+      - name: Validate docker-compose configuration
+        run: docker compose --env-file .env.example config --quiet
+
+  backend-unit-tests:
+    name: Backend & Kafka Transform Unit Tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - backend/fleet-management
+          - backend/telemetry-processing
+          - infra/kafka-connect/transforms
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Run Maven unit tests (${{ matrix.module }})
+        working-directory: ${{ matrix.module }}
+        run: mvn -B test
+
+      - name: Upload Surefire reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-${{ strategy.job-index }}
+          path: ${{ matrix.module }}/target/surefire-reports/
+          if-no-files-found: ignore
+
+  backend-integration-postgis:
+    name: Fleet Management PostGIS Integration & p95 Baseline
+    runs-on: ubuntu-latest
+    needs: backend-unit-tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Run Maven verify (Testcontainers + PostGIS)
+        working-directory: backend/fleet-management
+        env:
+          # Baseline mode on shared runners; tighten once runner variance is measured
+          PERF_P95_MAX_MS: '500'
+        run: mvn -B verify -Dperf.p95.max.ms=${PERF_P95_MAX_MS}
+
+      - name: Upload Failsafe & p95 performance reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fleet-integration-and-perf-reports
+          path: |
+            backend/fleet-management/target/failsafe-reports/
+            backend/fleet-management/target/*perf*
+            backend/fleet-management/target/*.json
+          if-no-files-found: ignore
+
+  web-lint-and-build:
+    name: Web App Lint & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Oxlint
+        run: npm run lint
+
+      - name: Build production bundle
+        run: npm run build
+
+  simulator-checks:
+    name: Simulator & Python Tool Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            simulator/requirements.txt
+            tools/requirements.txt
+
+      - name: Install simulator dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f simulator/requirements.txt ]; then pip install -r simulator/requirements.txt; fi
+          pip install -r tools/requirements.txt
+          pip install pytest ruff
+
+      - name: Lint and compile check
+        run: |
+          python -m compileall simulator
+          ruff check simulator --select E,F,W --ignore E501
+
+      - name: Run simulator unit tests
+        run: |
+          if [ -d simulator/tests ]; then pytest simulator/tests; else echo "No simulator tests dir yet"; fi
+
+      - name: Run Python tool unit tests
+        run: python -m unittest discover -s tools/tests -p 'test_*.py'
+
+  docker-image-builds:
+    name: Verify Docker Images & Ingestion Smoke Test
+    runs-on: ubuntu-latest
+    needs: [infra-validation, backend-unit-tests, web-lint-and-build, simulator-checks]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build service images via Compose
+        run: docker compose --env-file .env.example --profile app --profile simulation --profile monitoring build
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+
+      - name: Install smoke test dependencies
+        run: python -m pip install -r tools/requirements.txt
+
+      - name: Start InfluxDB before registering Kafka Connect tasks
+        run: docker compose --env-file .env.example up -d --wait --wait-timeout 120 influxdb
+
+      - name: Start ingestion pipeline
+        run: docker compose --env-file .env.example --profile app up -d --wait --wait-timeout 180 kafka-connect-init telemetry-processing
+
+      - name: Start monitoring and validate alert rules
+        run: |
+          python -m json.tool infra/monitoring/grafana/kinetiq.json > /dev/null
+          docker compose --env-file .env.example --profile app --profile monitoring up -d metrics-exporter prometheus alertmanager alert-receiver
+          docker compose --env-file .env.example --profile monitoring exec -T prometheus promtool check rules /etc/prometheus/alerts.yml
+          docker compose --env-file .env.example --profile monitoring exec -T alertmanager amtool check-config /etc/alertmanager/alertmanager.yml
+
+      - name: Verify connector tasks, processed telemetry and DLQ
+        run: python tools/smoke_test_pipeline.py --ready-timeout 120 --message-timeout 90
+
+      - name: Measure ingestion loss, duplicates and latency
+        run: |
+          mkdir -p target
+          python tools/validate_ingestion.py --expected-per-bike 10 --min-bikes 5 --interval 0.5 --max-latency-ms 1000 --duration 45 --idle 4 --settle-seconds 2 > target/kiq47-ingestion.log 2>&1 &
+          validator_pid=$!
+          sleep 2
+          SIM_BIKE_YEAR=2026 SIM_INTERVAL_SECONDS=0.5 python simulator/publisher.py --messages-per-bike 10
+          wait "$validator_pid"
+          cat target/kiq47-ingestion.log
+
+      - name: Verify live monitoring samples
+        run: |
+          docker compose --env-file .env.example --profile monitoring exec -T metrics-exporter python -c "import urllib.request; data=urllib.request.urlopen('http://localhost:9108/metrics', timeout=20).read().decode(); assert 'kinetiq_connect_task_running' in data and 'kinetiq_kafka_consumer_lag' in data and 'kinetiq_service_healthy' in data"
+          docker compose --env-file .env.example --profile app exec -T telemetry-processing curl -fsS http://localhost:9091/actuator/prometheus | grep 'kinetiq_telemetry_processed_total'
+          docker compose --env-file .env.example --profile app exec -T telemetry-processing curl -fsS http://localhost:9091/actuator/prometheus | grep 'kinetiq_telemetry_dlq_total'
+
+      - name: Show pipeline logs on failure
+        if: failure()
+        run: docker compose --env-file .env.example --profile app logs --no-color --tail=100 mosquitto kafka kafka-connect kafka-connect-init telemetry-processing influxdb
+
+      - name: Upload ingestion stability baseline
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiq47-ingestion-metrics
+          path: |
+            target/kiq47-ingestion.json
+            target/kiq47-ingestion.log
+            target/kiq47-smoke.json
+          if-no-files-found: ignore
+
+      - name: Stop smoke test services
+        if: always()
+        run: docker compose --env-file .env.example --profile app --profile monitoring down -v
+
+  ci-stability-baseline:
+    name: CI Success & Duration Baseline
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Collect completed workflow metrics
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/ci_metrics.py
+      - name: Upload CI baseline
+        uses: actions/upload-artifact@v4
+        with:
+          name: kiq47-ci-metrics
+          path: target/kiq47-ci-metrics.json

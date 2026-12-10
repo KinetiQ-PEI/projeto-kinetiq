@@ -48,6 +48,9 @@ docker compose logs -f telemetry-processing      # cada rejeição aparece como 
 ```
 
 Ou fora do Docker, com Java 21 e Maven: `mvn spring-boot:run` em `backend/telemetry-processing`.
+O serviço expõe `GET /actuator/health` na porta 8080 apenas na rede interna do Compose;
+não publica uma porta no host. Pode-se verificar o estado com `docker compose ps` ou
+`docker compose exec telemetry-processing curl -fsS http://localhost:8080/actuator/health`.
 
 ## Testar
 

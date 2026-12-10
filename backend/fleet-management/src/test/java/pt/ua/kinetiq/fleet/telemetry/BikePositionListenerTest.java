@@ -1,6 +1,7 @@
 package pt.ua.kinetiq.fleet.telemetry;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -26,12 +27,13 @@ class BikePositionListenerTest {
 
     private BikePositionRepository positions;
     private BikePositionListener listener;
+    private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
 
     @BeforeEach
     void setUp() {
         positions = mock(BikePositionRepository.class);
         when(positions.save(any())).thenReturn(BikePositionRepository.SaveResult.SAVED);
-        listener = new BikePositionListener(new ObjectMapper(), positions);
+        listener = new BikePositionListener(new ObjectMapper(), positions, metrics);
     }
 
     private BikePosition saved() {
@@ -69,6 +71,8 @@ class BikePositionListenerTest {
         listener.onTelemetry("{not json");
 
         verify(positions, never()).save(any());
+        assertThat(metrics.counter("kinetiq.fleet.position.discarded", "reason", "invalid_payload").count())
+                .isEqualTo(1);
     }
 
     @Test

@@ -1,9 +1,26 @@
+server:
+  # Porta interna do contentor; apenas o healthcheck do Compose a usa.
+  port: 8080
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,kafka
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+
 spring:
   application:
     name: telemetry-processing
   main:
-    # Só consome e produz no Kafka: não abre nenhuma porta HTTP
-    web-application-type: none
+    # Expõe apenas o endpoint HTTP de saúde; o processamento continua em Kafka.
+    web-application-type: servlet
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:

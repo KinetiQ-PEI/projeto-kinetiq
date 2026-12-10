@@ -8,6 +8,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 import pt.ua.kinetiq.fleet.lifecycle.domain.ActorRole;
 import pt.ua.kinetiq.fleet.lifecycle.domain.BikeLifecycleStateMachine;
 import pt.ua.kinetiq.fleet.lifecycle.domain.BikeState;
@@ -23,6 +25,7 @@ import static org.mockito.Mockito.doAnswer;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -35,8 +38,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(BikeLifecycleController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, BikeLifecycleControllerTest.HealthProbe.class})
 class BikeLifecycleControllerTest {
+
+    // @WebMvcTest não carrega o Actuator; esta rota verifica a regra de segurança do mesmo caminho.
+    @RestController
+    static class HealthProbe {
+        @GetMapping("/actuator/health")
+        Map<String, String> health() {
+            return Map.of("status", "UP");
+        }
+    }
 
     private static final String BIKE = "MB-2026-042";
 
@@ -72,6 +84,12 @@ class BikeLifecycleControllerTest {
     }
 
     // ---------- Autenticação ----------
+
+    @Test
+    void healthRouteDoesNotRequireToken() throws Exception {
+        mvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk());
+    }
 
     @Test
     void requestWithoutTokenReturns401() throws Exception {
