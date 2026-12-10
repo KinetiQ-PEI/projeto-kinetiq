@@ -32,6 +32,11 @@ class RideEndedView extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         Text(where, style: TextStyle(color: c.text2)),
+        if (summary.reportNotSent) ...[
+          const SizedBox(height: 4),
+          Text("Your ride had already ended, so the problem wasn't reported.",
+              style: TextStyle(color: c.danger, fontWeight: FontWeight.w600)),
+        ],
         if (summary.toMaintenance) ...[
           const SizedBox(height: 4),
           Text('This bike needs a check, so it goes to maintenance next.', style: TextStyle(color: c.text2)),

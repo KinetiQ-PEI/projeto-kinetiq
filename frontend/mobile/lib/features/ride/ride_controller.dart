@@ -75,6 +75,7 @@ class RideSummary {
     required this.toMaintenance,
     required this.reportedProblem,
     required this.isSample,
+    this.reportNotSent = false,
   });
 
   final String bikeId;
@@ -85,6 +86,9 @@ class RideSummary {
   /// The bike went to IN_MAINTENANCE (problem reported, or a ticket opened during the ride).
   final bool toMaintenance;
   final bool reportedProblem;
+
+  /// The rider tried to report a problem, but the ride had already ended (409), so nothing was sent.
+  final bool reportNotSent;
 
   /// Distance or hub came from sample data.
   final bool isSample;
@@ -162,14 +166,13 @@ class RideController extends Notifier<RideViewState> {
 
   /// POST /breakdown: ticket + end of the trip + maintenance. Throws ApiException like [endRide].
   Future<void> reportProblem(String? reason) async {
+    var sent = false;
     final after = await _finishOnBackend(() async {
       await ref.read(tripRepositoryProvider).reportBreakdown(ride.bikeId, reason);
+      sent = true;
       return BikeState.inMaintenance;
     });
-    await _finish(
-      toMaintenance: after == BikeState.inMaintenance,
-      reported: after == BikeState.inMaintenance,
-    );
+    await _finish(toMaintenance: after == BikeState.inMaintenance, reported: sent, reportNotSent: !sent);
   }
 
   /// Runs [call]; a 409 because the trip was already ended elsewhere (bike no longer in use) counts
@@ -189,7 +192,7 @@ class RideController extends Notifier<RideViewState> {
     }
   }
 
-  Future<void> _finish({required bool toMaintenance, required bool reported}) async {
+  Future<void> _finish({required bool toMaintenance, required bool reported, bool reportNotSent = false}) async {
     final s = state;
     ref.read(rideSummaryProvider.notifier).show(RideSummary(
           bikeId: ride.bikeId,
@@ -198,6 +201,7 @@ class RideController extends Notifier<RideViewState> {
           time: _now().difference(ride.startedAt),
           toMaintenance: toMaintenance,
           reportedProblem: reported,
+          reportNotSent: reportNotSent,
           isSample: (s.last?.isSample ?? true) || (s.details?.isSample ?? false),
         ));
     await ref.read(activeRideProvider.notifier).clear();

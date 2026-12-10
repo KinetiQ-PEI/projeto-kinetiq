@@ -381,7 +381,8 @@ class _FinishSheetState extends State<_FinishSheet> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _reason,
-                  maxLength: 500,
+                  // The backend saves "Breakdown: " + this in a VARCHAR(500): longer fails with a 500.
+                  maxLength: 489,
                   minLines: 2,
                   maxLines: 4,
                   textCapitalization: TextCapitalization.sentences,

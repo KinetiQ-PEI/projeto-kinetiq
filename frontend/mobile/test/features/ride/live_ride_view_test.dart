@@ -195,6 +195,26 @@ void main() {
     expect(await app.rides.load(), isNull);
   });
 
+  testWidgets('the problem description stops at 489 characters (the backend stores "Breakdown: " + it in 500)',
+      (tester) async {
+    await _riding(tester);
+    await _tap(tester, find.text('Report a problem'));
+
+    expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 489);
+  });
+
+  testWidgets('a report on a ride that had already ended says the problem was not reported', (tester) async {
+    app.trips.endError = ApiErrorKind.conflict; // and the bike is AVAILABLE again
+    await _riding(tester);
+    await _tap(tester, find.text('Report a problem'));
+    await tester.enterText(find.byType(TextField), 'Brakes not working');
+    await _tap(tester, find.text('Report and end ride'));
+
+    expect(find.text('✓ Ride ended'), findsOneWidget);
+    expect(find.text('Your ride had already ended, so the problem wasn\'t reported.'), findsOneWidget);
+    expect(find.text('This bike needs a check, so it goes to maintenance next.'), findsNothing);
+  });
+
   testWidgets('Pair another bike goes back to pairing', (tester) async {
     await _riding(tester);
     await _tap(tester, find.text('End ride'));
