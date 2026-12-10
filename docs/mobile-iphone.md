@@ -31,8 +31,9 @@ O telemóvel não chega ao `localhost` do PC, por isso o Keycloak tem de emitir 
    `http://192.168.1.50:8180/realms/kinetiq/.well-known/openid-configuration`. O `issuer` tem de
    mostrar o IP.
 
-Enquanto o IP estiver no `.env`, a web (`localhost:5173`) e o emulador Android não conseguem fazer
-login. Para voltar ao normal, apagar a linha (ou pôr `http://localhost:8180`) e repetir o passo 3.
+Enquanto o IP estiver no `.env`, o emulador Android não consegue fazer login, e a web (`localhost:5173`)
+precisa de `VITE_KEYCLOAK_URL` com o mesmo endereço em `frontend/web/.env`. Para voltar ao normal,
+apagar a linha (ou pôr `http://localhost:8180`) e repetir o passo 3.
 
 ## 2. Preparar o Mac e o iPhone
 
@@ -72,9 +73,10 @@ flutter run --release -d <id do iPhone> \
 
 ## 4. Testar
 
-Ao abrir, o iOS pede acesso à **rede local** (para chegar ao PC) e, ao ler um QR, à **câmara**. É preciso
-aceitar os dois. No "Sign in", o iOS pergunta se a app pode usar o endereço do PC para iniciar sessão:
-escolher "Continuar".
+No primeiro "Sign in", o iOS pede acesso à **rede local** (para chegar ao PC); ao ler um QR, pede a
+**câmara**. É preciso aceitar os dois. Essa primeira tentativa de login costuma falhar enquanto o pedido
+está aberto: depois de aceitar, tocar outra vez em "Sign in". O iOS pergunta então se a app pode usar o
+endereço do PC para iniciar sessão: escolher "Continuar".
 
 Entrar com `rider` / `rider` e emparelhar com o código `MB-2026-001`, como no
 [guia da app](mobile-app.md).
@@ -86,6 +88,7 @@ Entrar com `rider` / `rider` e emparelhar com o código `MB-2026-001`, como no
 | A página de login não abre ou aparece "Can't reach KinetiQ…" | Redes diferentes, firewall do PC, ou o acesso à rede local foi recusado (Definições → KinetiQ Rider → Rede local). |
 | O login funciona, mas a app volta ao ecrã de login | O `KEYCLOAK_ISSUER` do `flutter run` não é igual ao `KEYCLOAK_PUBLIC_URL` + `/realms/kinetiq`, ou faltou recriar o Keycloak e a API (passo 3 do ponto 1). |
 | A app não abre no ecrã inicial | Passaram os 7 dias do Apple ID grátis, ou é uma build de debug. |
+| A página do Keycloak diz "HTTPS required" | O iPhone chega ao PC com um IP público (acontece em algumas redes), e o realm só aceita `http` de IPs privados. Usar o hotspot do telemóvel ou uma rede de casa. |
 
 ## Quando houver uma VM com HTTPS
 

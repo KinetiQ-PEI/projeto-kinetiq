@@ -1,6 +1,7 @@
 /// Addresses of the backend, set with --dart-define. The defaults work on the emulator with
-/// `adb reverse tcp:8081 tcp:8081` and `adb reverse tcp:8180 tcp:8180` (see docs/mobile-app.md). On a real
-/// phone, use the PC's IP (see docs/mobile-iphone.md).
+/// `adb reverse tcp:8081 tcp:8081` and `adb reverse tcp:8180 tcp:8180` (see docs/mobile-app.md), and on a
+/// real Android phone the same way. On an iPhone, use the PC's IP (see docs/mobile-iphone.md); Android
+/// only allows http to localhost and 10.0.2.2 (network_security_config.xml).
 class AppConfig {
   const AppConfig({required this.apiBaseUrl, required this.keycloakIssuer, required this.keycloakClientId});
 

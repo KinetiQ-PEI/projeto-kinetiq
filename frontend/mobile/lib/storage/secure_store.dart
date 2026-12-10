@@ -7,7 +7,7 @@ abstract class SecureStore {
   Future<void> delete(String key);
 }
 
-/// Android Keystore-backed storage (flutter_secure_storage).
+/// The phone's secure storage: Keystore on Android, Keychain on iOS (flutter_secure_storage).
 class DeviceSecureStore implements SecureStore {
   DeviceSecureStore([FlutterSecureStorage? storage]) : _storage = storage ?? const FlutterSecureStorage();
 

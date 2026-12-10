@@ -102,7 +102,8 @@ Respostas:
 
 ## Autenticação (Keycloak, RNF08)
 
-O serviço valida o JWT do Keycloak (issuer `http://localhost:8180/realms/kinetiq`). Quem pede deixa de vir
+O serviço valida o JWT do Keycloak (issuer `http://localhost:8180/realms/kinetiq`, ou
+`KEYCLOAK_PUBLIC_URL` + `/realms/kinetiq` quando essa variável está no `.env`). Quem pede deixa de vir
 no corpo do pedido:
 
 - **papel** = papel do realm no token (`realm_access.roles`): `RIDER`, `FLEET_OPERATOR`,
@@ -124,7 +125,7 @@ cliente `kinetiq-api`, usado pelos serviços internos com *client credentials*.
 
 | Variável | Por omissão | Para quê |
 |---|---|---|
-| `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/kinetiq` | issuer esperado nos tokens |
+| `KEYCLOAK_ISSUER_URI` | `http://localhost:8180/realms/kinetiq` | issuer esperado nos tokens; no compose vem do `KEYCLOAK_PUBLIC_URL`. Corrido no IDE com o IP no `.env`, pôr aqui o mesmo endereço |
 | `KEYCLOAK_JWK_SET_URI` | `http://localhost:8180/realms/kinetiq/protocol/openid-connect/certs` | chaves públicas; no compose é `http://keycloak:8080/...` |
 
 ## Registo das bicicletas (KIQ-58)

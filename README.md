@@ -277,7 +277,9 @@ spring:
 ```
 
 Quando corre **dentro do compose**, os hosts mudam para `kafka:29092`, `postgres:5432` e `influxdb:8086`.
-O Keycloak emite sempre os tokens com issuer `http://localhost:8180/...`. Dentro do compose, usar
+O Keycloak emite os tokens com issuer `http://localhost:8180/...`, ou com o `KEYCLOAK_PUBLIC_URL` do `.env`
+se estiver definido (iPhone real, [docs/mobile-iphone.md](docs/mobile-iphone.md)); o `issuer-uri` do serviço
+tem de ser o mesmo. Dentro do compose, usar
 `jwk-set-uri: http://keycloak:8080/realms/kinetiq/protocol/openid-connect/certs`.
 
 Para consumir o `telemetry.device.raw`, usar `StringDeserializer` na chave (tópico MQTT) e

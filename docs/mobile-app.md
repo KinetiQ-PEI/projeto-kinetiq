@@ -30,6 +30,10 @@ tem de o ver em `localhost`, não em `10.0.2.2`. Repetir os dois `adb reverse` s
 reinicia. A VirtualBox não pode estar carregada ao mesmo tempo que o KVM
 (`sudo modprobe -r vboxnetadp vboxnetflt vboxdrv`).
 
+Num **Android real** é igual, com o `adb` ligado ao PC: por cabo USB, ou por Wi-Fi com a "Depuração sem
+fios" (Android 11+, `adb pair`). Pelo IP do PC não funciona: o Android só deixa a app usar `http` para
+`localhost` e `10.0.2.2`.
+
 Entrar com `rider` / `rider`. Para testar, emparelhar com o código `MB-2026-001` (uma das 5 bicicletas
 da BD) em "Enter code manually".
 
@@ -40,8 +44,10 @@ Outros endereços: `flutter run --dart-define=API_BASE_URL=... --dart-define=KEY
 ## Login
 
 Na página do Keycloak (cliente público `kinetiq-mobile`, Authorization Code + PKCE S256, redirect
-`pt.ua.kinetiq.rider:/oauthredirect`), como na web. Os tokens ficam no armazenamento seguro do Android e
-são renovados 30 s antes de expirarem. Se já não for possível renovar, a app volta ao ecrã de login.
+`pt.ua.kinetiq.rider:/oauthredirect`), como na web. Os tokens ficam no armazenamento seguro do telemóvel
+(Keystore no Android, Keychain no iOS) e são renovados 30 s antes de expirarem, e logo ao abrir a app se
+já tiverem expirado. Se o Keycloak recusar a renovação (sessão terminada), a app volta ao ecrã de login;
+sem rede, aparece "Can't reach KinetiQ…" e a sessão mantém-se.
 
 O cliente está em `infra/keycloak/kinetiq-realm.json`. O realm só é importado se ainda não existir: numa
 BD antiga, apagar o realm na consola de admin ou fazer `docker compose down -v`.
@@ -68,8 +74,13 @@ de exemplo aparece com o selo **Sample data**.
 - Se outro rider ficar com a bicicleta entre a leitura e o "Pair and start ride" (409/403), aparece
   "Bike unavailable".
 - Sem telemetria durante 10 s, o chip passa a "⚠ Out of date" e aparece há quanto tempo foi a última.
+  Se a telemetria der erro, passa a "✕ Offline" até chegar uma nova leitura.
 - Se o `END_TRIP` deixar a bicicleta `IN_MAINTENANCE` (ticket aberto durante a viagem), o ecrã final diz
   que ela vai para manutenção.
+- Se a viagem já tinha terminado quando se reporta uma avaria, o ecrã final diz que a avaria não foi
+  reportada. O motivo tem no máximo 489 caracteres (o backend guarda `"Breakdown: " + motivo` em 500).
+- Durante uma viagem não dá para fazer Sign out ("End your ride before signing out."). Depois do Sign out,
+  o resumo da última viagem desaparece.
 
 ## Testes
 
