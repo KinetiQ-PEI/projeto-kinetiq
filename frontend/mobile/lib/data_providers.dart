@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth/auth_providers.dart';
 import 'bikes/bike_details_repository.dart';
 import 'bikes/bike_status_repository.dart';
+import 'clock.dart';
+import 'impact/impact_repository.dart';
 import 'rides/active_ride_store.dart';
 import 'rides/live_telemetry_repository.dart';
 import 'rides/trip_repository.dart';
@@ -27,3 +29,7 @@ final activeRideStoreProvider = Provider<ActiveRideStore>((ref) => ActiveRideSto
 /// Sample: no live telemetry endpoint for riders yet.
 final liveTelemetryRepositoryProvider =
     Provider<LiveTelemetryRepository>((ref) => SampleLiveTelemetryRepository());
+
+/// Sample: no rider endpoint for trips and CO₂ yet (trips are recorded in the backend's trips table).
+final impactRepositoryProvider =
+    Provider<ImpactRepository>((ref) => SampleImpactRepository(ref.watch(clockProvider)));
