@@ -42,6 +42,14 @@ class KeycloakAuthService implements AuthService {
     final refresh = await _store.read(_refreshKey);
     final idToken = await _store.read(_idKey);
     if (refresh == null || idToken == null) return null;
+    try {
+      // An expired token is refreshed now, so a session Keycloak already ended shows sign-in at once
+      // instead of on the rider's first scan.
+      await accessToken();
+    } on ApiException catch (e) {
+      if (e.kind == ApiErrorKind.unauthorized) return null;
+      // Offline: stay signed in; the next request tries again.
+    }
     return sessionFromIdToken(idToken);
   }
 

@@ -103,6 +103,41 @@ void main() {
     expect(await service().restore(), isNull);
   });
 
+  test('restore with a valid token does not refresh', () async {
+    await service().login();
+
+    expect(await service().restore(), isNotNull);
+    expect(appAuth.refreshRequests, isEmpty);
+  });
+
+  test('restore refreshes an expired token right away', () async {
+    await service().login();
+    now = appAuth.loginExpiry.add(const Duration(hours: 1));
+    appAuth.refreshResult =
+        TokenResponse('access-2', 'refresh-1', now.add(const Duration(minutes: 15)), null, 'Bearer', null, null);
+
+    final s = service();
+    expect(await s.restore(), isNotNull);
+    expect(appAuth.refreshRequests, hasLength(1));
+    expect(await s.accessToken(), 'access-2');
+  });
+
+  test('restore of a session Keycloak already ended opens the sign-in screen', () async {
+    await service().login();
+    now = appAuth.loginExpiry.add(const Duration(hours: 1));
+    appAuth.refreshError = _appAuthError(error: FlutterAppAuthOAuthError.invalidGrant);
+
+    expect(await service().restore(), isNull);
+  });
+
+  test('restore without a connection keeps the session (signed in, offline)', () async {
+    await service().login();
+    now = appAuth.loginExpiry.add(const Duration(hours: 1));
+    appAuth.refreshError = _appAuthError(description: 'Network error');
+
+    expect(await service().restore(), isNotNull);
+  });
+
   test('initials fall back to the username when the token has no names', () async {
     appAuth = _FakeAppAuth();
     final s = KeycloakAuthService(_NamelessAppAuth(), store, _config, now: () => now);
