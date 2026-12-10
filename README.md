@@ -231,6 +231,7 @@ Clientes:
 |---------------|---------------------------------------|----------|
 | `kinetiq-web` | público, Authorization Code + PKCE (S256), redirect `http://localhost:5173/*` | login da dashboard (KIQ-65) |
 | `kinetiq-api` | confidencial, secret `kinetiq-api-dev-secret` | serviços internos (client credentials → papel `SYSTEM`) e tokens de teste com `curl` |
+| `kinetiq-mobile` | público, Authorization Code + PKCE (S256), redirect `pt.ua.kinetiq.rider:/oauthredirect` | login da app móvel do rider (KIQ-48) |
 
 O secret só serve para desenvolvimento local.
 
@@ -251,6 +252,10 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/bikes/MB-2026-001/s
 ```
 
 Os serviços leem o papel de `realm_access.roles` e o id de quem pede do `sub` do token.
+
+### App móvel do rider (KIQ-48)
+
+App Flutter (Android) do rider, em `frontend/mobile/`. Como correr e o que usa dados reais ou de exemplo está em [docs/mobile-app.md](docs/mobile-app.md).
 
 ### Ligar um serviço Spring Boot
 
