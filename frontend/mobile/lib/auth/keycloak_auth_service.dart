@@ -86,6 +86,9 @@ class KeycloakAuthService implements AuthService {
   }
 
   @override
+  Future<void> forget() => _clear();
+
+  @override
   Future<String> accessToken() async {
     final access = await _store.read(_accessKey);
     final expiry = DateTime.tryParse(await _store.read(_expiryKey) ?? '');

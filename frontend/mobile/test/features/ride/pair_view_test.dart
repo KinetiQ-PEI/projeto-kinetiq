@@ -4,6 +4,7 @@ import 'package:kinetiq_rider/api/api_exception.dart';
 import 'package:kinetiq_rider/auth/auth_providers.dart';
 import 'package:kinetiq_rider/auth/session.dart';
 import 'package:kinetiq_rider/bikes/bike_models.dart';
+import 'package:kinetiq_rider/clock.dart';
 import 'package:kinetiq_rider/data_providers.dart';
 import 'package:kinetiq_rider/features/ride/pair_view.dart';
 import 'package:kinetiq_rider/features/ride/ride_screen.dart';
@@ -32,6 +33,9 @@ late FakeTripRepository trips;
 late FakeScanner scanner;
 late ActiveRideStore rides;
 
+/// The app's "now" in these tests.
+final _now = DateTime.utc(2026, 12, 10, 9, 41);
+
 Future<void> _pump(WidgetTester tester) async {
   // A phone screen (390 × 844 dp), not the 800 × 600 test default.
   tester.view.physicalSize = const Size(1170, 2532);
@@ -42,6 +46,7 @@ Future<void> _pump(WidgetTester tester) async {
       bikeStatusRepositoryProvider.overrideWithValue(status),
       tripRepositoryProvider.overrideWithValue(trips),
       activeRideStoreProvider.overrideWithValue(rides),
+      clockProvider.overrideWithValue(() => _now),
       qrScannerProvider.overrideWithValue(scanner.builder),
       liveTelemetryRepositoryProvider.overrideWithValue(FakeLiveTelemetry()),
       authServiceProvider.overrideWithValue(FakeAuthService(restored: const Session(name: 'Rui Rider', initials: 'RR'))),
@@ -240,7 +245,9 @@ void main() {
     await _tapButton(tester, 'Pair and start ride');
 
     expect(trips.started, ['MB-2026-074']);
-    expect((await rides.load())!.bikeId, 'MB-2026-074');
+    final ride = (await rides.load())!;
+    expect(ride.bikeId, 'MB-2026-074');
+    expect(ride.startedAt, _now);
     expect(find.text('Pair and start ride'), findsNothing);
     expect(find.text('Looking for a QR code…'), findsNothing);
   });

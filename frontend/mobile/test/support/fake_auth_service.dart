@@ -15,6 +15,7 @@ class FakeAuthService implements AuthService {
   Object? tokenError;
   int loginCalls = 0;
   int logoutCalls = 0;
+  int forgetCalls = 0;
 
   @override
   Future<Session?> restore() async => restored;
@@ -29,6 +30,12 @@ class FakeAuthService implements AuthService {
   @override
   Future<void> logout() async {
     logoutCalls++;
+    restored = null;
+  }
+
+  @override
+  Future<void> forget() async {
+    forgetCalls++;
     restored = null;
   }
 

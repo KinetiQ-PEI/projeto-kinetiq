@@ -46,9 +46,17 @@ class SessionController extends AsyncNotifier<Session?> {
     state = const AsyncData(null);
   }
 
-  /// The API said the session can't be used any more (AuthService.accessToken already dropped the
-  /// tokens): show the sign-in screen without opening Keycloak's sign-out page.
-  void expired() => state = const AsyncData(null);
+  /// The session can't be used any more (refresh refused, or the API answered 401): forget the tokens,
+  /// so reopening the app doesn't bring it back, and show the sign-in screen without opening Keycloak's
+  /// sign-out page.
+  Future<void> expired() async {
+    state = const AsyncData(null);
+    try {
+      await ref.read(authServiceProvider).forget();
+    } on Exception {
+      // Couldn't delete them: the next restore or request fails and ends up here again.
+    }
+  }
 }
 
 final sessionProvider = AsyncNotifierProvider<SessionController, Session?>(SessionController.new);

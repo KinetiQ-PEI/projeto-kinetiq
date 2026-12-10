@@ -86,7 +86,7 @@ class RideSummary {
   final bool toMaintenance;
   final bool reportedProblem;
 
-  /// Distance came from sample telemetry.
+  /// Distance or hub came from sample data.
   final bool isSample;
 
   double get avgKmh => time.inSeconds == 0 ? 0 : distanceKm / (time.inSeconds / 3600);
@@ -104,6 +104,9 @@ class RideController extends Notifier<RideViewState> {
 
   StreamSubscription<RideTelemetry>? _readings;
   Timer? _ticker;
+
+  /// The telemetry source reported an error and no reading has arrived since.
+  var _offline = false;
 
   DateTime _now() => ref.read(clockProvider)();
 
@@ -131,16 +134,23 @@ class RideController extends Notifier<RideViewState> {
         .read(liveTelemetryRepositoryProvider)
         .watch(ride.bikeId, details?.battery ?? 100)
         .listen((reading) {
+      _offline = false;
       final now = _now();
       state = state.copyWith(last: reading, lastUpdate: now, now: now, link: LinkState.live);
+    }, onError: (Object _) {
+      _offline = true;
+      state = state.copyWith(link: LinkState.offline);
     });
   }
 
   void _tick() {
     final now = _now();
     final since = state.lastUpdate;
-    // LinkState.offline is for the real telemetry source (no connection to it); the sample never is.
-    final link = since != null && now.difference(since) >= staleAfter ? LinkState.stale : LinkState.live;
+    final link = _offline
+        ? LinkState.offline
+        : since != null && now.difference(since) >= staleAfter
+            ? LinkState.stale
+            : LinkState.live;
     state = state.copyWith(now: now, link: link);
   }
 
@@ -188,7 +198,7 @@ class RideController extends Notifier<RideViewState> {
           time: _now().difference(ride.startedAt),
           toMaintenance: toMaintenance,
           reportedProblem: reported,
-          isSample: s.last?.isSample ?? true,
+          isSample: (s.last?.isSample ?? true) || (s.details?.isSample ?? false),
         ));
     await ref.read(activeRideProvider.notifier).clear();
   }

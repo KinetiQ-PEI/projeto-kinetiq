@@ -132,6 +132,32 @@ void main() {
     expect(find.text('✓ Ride ended'), findsNothing);
   });
 
+  testWidgets('a summary with a sample hub is marked as sample even with real telemetry', (tester) async {
+    await app.pump(tester);
+    app.telemetry.emit(isSample: false);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('End ride'));
+    await _tap(tester, _confirmEnd);
+
+    expect(find.text('✓ Ride ended'), findsOneWidget);
+    expect(find.byType(SampleDataBadge), findsOneWidget);
+  });
+
+  testWidgets('a telemetry failure shows offline until readings come back', (tester) async {
+    await _riding(tester);
+
+    app.telemetry.fail();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('✕ Offline'), findsOneWidget);
+    expect(find.textContaining('No connection. Your ride continues'), findsOneWidget);
+
+    app.telemetry.emit();
+    await tester.pump();
+    expect(find.text('Live'), findsOneWidget);
+    expect(find.textContaining('No connection'), findsNothing);
+  });
+
   testWidgets('an unexpected failure keeps the sheet open with an error and the ride kept', (tester) async {
     app.trips.unexpected = StateError('boom');
     await _riding(tester);

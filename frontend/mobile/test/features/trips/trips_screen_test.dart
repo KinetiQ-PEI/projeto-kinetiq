@@ -22,4 +22,10 @@ void main() {
     expect(tripWhen(DateTime(2026, 12, 9, 18, 5), now), 'Yesterday · 18:05');
     expect(tripWhen(DateTime(2026, 12, 2, 7, 0), now), '2 Dec · 7:00');
   });
+
+  test('yesterday is still Yesterday across a daylight saving change', () {
+    // Clocks went forward on 29 Mar 2026 in Portugal: that day had 23 hours.
+    expect(tripWhen(DateTime(2026, 3, 29, 18, 5), DateTime(2026, 3, 30, 9)), 'Yesterday · 18:05');
+    expect(tripWhen(DateTime(2026, 10, 25, 18, 5), DateTime(2026, 10, 26, 9)), 'Yesterday · 18:05');
+  });
 }

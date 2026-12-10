@@ -239,6 +239,17 @@ void main() {
     expect(store.isEmpty, isTrue);
   });
 
+  test('forget drops the tokens on the phone without opening Keycloak', () async {
+    final s = service();
+    await s.login();
+
+    await s.forget();
+
+    expect(appAuth.endSessionRequest, isNull);
+    expect(await s.restore(), isNull);
+    expect(store.isEmpty, isTrue);
+  });
+
   test('logout still signs out locally when the browser step fails', () async {
     final s = KeycloakAuthService(_FailingEndSession(), store, _config, now: () => now);
     await s.login();

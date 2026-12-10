@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_exception.dart';
 import '../../auth/auth_providers.dart';
 import '../../bikes/bike_models.dart';
+import '../../clock.dart';
 import '../../data_providers.dart';
 import '../../rides/active_ride_controller.dart';
 import '../../rides/active_ride_store.dart';
@@ -88,7 +89,7 @@ class PairController extends Notifier<PairState> {
     state = PairFound(found.status, found.details, starting: true);
     try {
       await ref.read(tripRepositoryProvider).start(bikeId);
-      await ref.read(activeRideProvider.notifier).start(ActiveRide(bikeId: bikeId, startedAt: DateTime.now().toUtc()));
+      await ref.read(activeRideProvider.notifier).start(ActiveRide(bikeId: bikeId, startedAt: ref.read(clockProvider)().toUtc()));
       if (ref.mounted) state = const PairScanning();
     } on ApiException catch (e) {
       if (!ref.mounted) return;

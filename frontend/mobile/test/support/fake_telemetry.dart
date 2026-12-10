@@ -13,11 +13,15 @@ class FakeLiveTelemetry implements LiveTelemetryRepository {
     return _readings.stream;
   }
 
-  void emit({double speed = 18, int battery = 87, double distance = 2.6}) => _readings.add(RideTelemetry(
+  void emit({double speed = 18, int battery = 87, double distance = 2.6, bool isSample = true}) =>
+      _readings.add(RideTelemetry(
         speedKmh: speed,
         battery: battery,
         distanceKm: distance,
         at: DateTime.utc(2026),
-        isSample: true,
+        isSample: isSample,
       ));
+
+  /// The telemetry source failed (e.g. lost its connection).
+  void fail() => _readings.addError(Exception('telemetry connection lost'));
 }

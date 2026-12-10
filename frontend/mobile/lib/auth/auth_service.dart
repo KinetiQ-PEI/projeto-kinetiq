@@ -10,6 +10,9 @@ abstract class AuthService {
 
   Future<void> logout();
 
+  /// Drops the tokens on this phone without opening Keycloak: the session can't be used any more.
+  Future<void> forget();
+
   /// A valid access token, refreshed if needed. Throws ApiException(unauthorized) if the session
   /// can no longer be refreshed.
   Future<String> accessToken();
