@@ -13,8 +13,9 @@ import pt.ua.kinetiq.fleet.lifecycle.domain.ActorRole;
 import java.util.Arrays;
 
 /**
- * O serviço é um resource server OAuth2: cada pedido tem de trazer um token JWT do Keycloak
+ * O serviço é um resource server OAuth2: os pedidos à API precisam de um token JWT do Keycloak
  * (realm {@code kinetiq}) em {@code Authorization: Bearer ...} (RNF08).
+ * O endpoint de saúde é público para o healthcheck do contentor.
  *
  * <ul>
  *   <li>Sem token ou com token inválido/expirado → 401.</li>
@@ -55,6 +56,7 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers("/error").permitAll()
                         // Dashboard (frota, histórico, métricas, zonas, alertas, tickets): só staff
                         .requestMatchers(HttpMethod.GET, "/bikes", "/bikes/*/transitions",

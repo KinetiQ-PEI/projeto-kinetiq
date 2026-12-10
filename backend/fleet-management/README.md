@@ -226,6 +226,9 @@ docker compose up -d      # na raiz do repositório: Postgres + Kafka + Keycloak
 mvn spring-boot:run       # arranca em http://localhost:8081
 ```
 
+O healthcheck do Compose consulta `GET /actuator/health` em `localhost:8081` dentro do contentor.
+Esse endpoint responde sem token; as restantes rotas da API continuam protegidas por JWT.
+
 Os testes cobrem:
 - **Invariantes de negócio (KIQ-51, `BusinessInvariantsIT`):** contra um PostgreSQL real com as migrações.
   Os fluxos (viagem, viagem com ticket aberto, avaria) deixam a vista `v_invariant_violations` vazia; um

@@ -24,7 +24,9 @@ Credenciais por omissão em [.env.example](.env.example). Para alterar, copiar p
 | PostgreSQL 17 + PostGIS | `localhost:5432`      | `postgres:5432`       | dados operacionais (BD `kinetiq`)          |
 | Keycloak 26   | http://localhost:8180           | `keycloak:8080`       | autenticação (admin / admin)               |
 
-A porta 8080 fica livre para o API Gateway.
+A porta 8080 do host fica livre para o API Gateway. O Telemetry Processing usa a porta 8080
+apenas dentro do contentor para `/actuator/health`; o Fleet Management responde em
+`http://localhost:8081/actuator/health`. Ambos têm healthcheck no perfil `app`.
 
 Serviços que correm uma vez e terminam:
 
@@ -309,6 +311,25 @@ envia-a para a DLQ. Para ver uma mensagem chegar ao `telemetry.device.processed`
 (ver [docs/telemetry-processing.md](docs/telemetry-processing.md)).
 
 ### Validar o pipeline de ingestão
+
+Para um smoke test finito do percurso MQTT → Kafka e da DLQ, arrancar a infraestrutura
+e o Telemetry Processing e executar, a partir da root do projeto:
+
+```bash
+docker compose up -d --wait influxdb
+docker compose --profile app up -d --build kafka-connect-init telemetry-processing
+uv run tools/smoke_test_pipeline.py
+# Sem uv: python3 -m pip install -r tools/requirements.txt && python3 tools/smoke_test_pipeline.py
+```
+
+O teste verifica todas as tasks registadas do Kafka Connect antes e depois da publicação,
+envia dois eventos com IDs únicos e confirma um em `telemetry.device.processed` e outro em
+`telemetry.device.dlq` com `x-rejection-reason=SCHEMA_VIOLATION`. Usa as portas do host
+(`localhost:1883`, `localhost:9092`, `localhost:8083`) e termina com código diferente de zero
+se alguma etapa falhar. `--help` mostra as opções para outros endereços e timeouts.
+O `bikeId` de teste é `MB-2026-999`, não registado por omissão, para não alterar posições
+da frota em PostgreSQL. Os dois eventos ficam nos tópicos Kafka; apenas o válido segue
+no tópico consumido pelo InfluxDB Sink.
 
 O [tools/validate_ingestion.py](tools/validate_ingestion.py) lê o `telemetry.device.raw` e verifica os
 critérios de aceitação para as mensagens das bicicletas (as da HeartBox são ignoradas):
