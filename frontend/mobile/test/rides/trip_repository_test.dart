@@ -47,4 +47,30 @@ void main() {
 
     expect(error.kind, ApiErrorKind.conflict);
   });
+
+  test('reportBreakdown posts the reason to the bike breakdown endpoint', () async {
+    late http.Request sent;
+    final repo = HttpTripRepository(mockApi((req) async {
+      sent = req;
+      return http.Response('{"code":"T-0001"}', 201);
+    }));
+
+    await repo.reportBreakdown('MB-2026-074', 'Flat tyre');
+
+    expect(sent.method, 'POST');
+    expect(sent.url.path, '/bikes/MB-2026-074/breakdown');
+    expect(jsonDecode(sent.body), {'reason': 'Flat tyre'});
+  });
+
+  test('reportBreakdown without a reason sends an empty body', () async {
+    late http.Request sent;
+    final repo = HttpTripRepository(mockApi((req) async {
+      sent = req;
+      return http.Response('{}', 201);
+    }));
+
+    await repo.reportBreakdown('MB-2026-074', '  ');
+
+    expect(jsonDecode(sent.body), <String, Object?>{});
+  });
 }

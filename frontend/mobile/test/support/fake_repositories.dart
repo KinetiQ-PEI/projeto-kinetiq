@@ -22,8 +22,12 @@ class FakeBikeStatusRepository implements BikeStatusRepository {
 class FakeTripRepository implements TripRepository {
   final List<String> started = [];
   final List<String> ended = [];
+  final List<(String, String?)> breakdowns = [];
   ApiErrorKind? startError;
   ApiErrorKind? endError;
+
+  /// State END_TRIP leaves the bike in (IN_MAINTENANCE when a ticket was opened during the ride).
+  BikeState endState = BikeState.available;
 
   @override
   Future<BikeStatus> start(String bikeId) async {
@@ -36,6 +40,12 @@ class FakeTripRepository implements TripRepository {
   Future<BikeStatus> end(String bikeId) async {
     if (endError != null) throw ApiException(endError!);
     ended.add(bikeId);
-    return BikeStatus(bikeId: bikeId, state: BikeState.available, allowedEvents: const {'START_TRIP'});
+    return BikeStatus(bikeId: bikeId, state: endState);
+  }
+
+  @override
+  Future<void> reportBreakdown(String bikeId, String? reason) async {
+    if (endError != null) throw ApiException(endError!);
+    breakdowns.add((bikeId, reason));
   }
 }

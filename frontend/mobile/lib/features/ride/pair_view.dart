@@ -4,6 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../bikes/bike_models.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/page_heading.dart';
 import '../../widgets/sample_data_badge.dart';
 import '../../widgets/state_badge.dart';
@@ -134,7 +135,7 @@ class _PairViewState extends ConsumerState<PairView> {
         ),
         if (_manualOpen) ...[
           const SizedBox(height: 16),
-          _Card(
+          AppCard(
             padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -179,7 +180,7 @@ class _LoadingCard extends StatelessWidget {
   final String code;
 
   @override
-  Widget build(BuildContext context) => _Card(
+  Widget build(BuildContext context) => AppCard(
         padding: const EdgeInsets.all(20),
         child: Row(
           children: [
@@ -221,7 +222,7 @@ class _FoundSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        _Card(
+        AppCard(
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -392,28 +393,6 @@ class _ErrorSection extends StatelessWidget {
         const SizedBox(height: 16),
         OutlinedButton(onPressed: onEnterCode, child: const Text('Enter code manually')),
       ],
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child, required this.padding});
-
-  final Widget child;
-  final EdgeInsets padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.border),
-        boxShadow: const [BoxShadow(color: Color(0x0D101828), blurRadius: 2, offset: Offset(0, 1))],
-      ),
-      child: child,
     );
   }
 }

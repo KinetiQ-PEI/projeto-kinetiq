@@ -5,8 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../auth/auth_providers.dart';
 import '../features/impact/impact_screen.dart';
 import '../features/login/login_screen.dart';
+import '../features/ride/ride_controller.dart';
 import '../features/ride/ride_screen.dart';
 import '../features/trips/trips_screen.dart';
+import '../rides/active_ride_controller.dart';
+import '../widgets/live_chip.dart';
 import 'account_sheet.dart';
 import 'app_shell.dart';
 
@@ -63,7 +66,10 @@ class _SignedInShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider).value;
+    final ride = ref.watch(activeRideProvider).value;
+    final link = ride == null ? null : ref.watch(rideControllerProvider(ride).select((s) => s.link));
     return AppShell(
+      headerTrailing: link == null ? null : LiveChip(link),
       currentIndex: shell.currentIndex,
       onTabSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
       initials: session?.initials ?? '',

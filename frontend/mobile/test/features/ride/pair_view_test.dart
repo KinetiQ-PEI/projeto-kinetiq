@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_auth_service.dart';
 import '../../support/fake_repositories.dart';
 import '../../support/fake_scanner.dart';
+import '../../support/fake_telemetry.dart';
 import '../../support/memory_store.dart';
 
 const _bikes = {
@@ -42,6 +43,7 @@ Future<void> _pump(WidgetTester tester) async {
       tripRepositoryProvider.overrideWithValue(trips),
       activeRideStoreProvider.overrideWithValue(rides),
       qrScannerProvider.overrideWithValue(scanner.builder),
+      liveTelemetryRepositoryProvider.overrideWithValue(FakeLiveTelemetry()),
       authServiceProvider.overrideWithValue(FakeAuthService(restored: const Session(name: 'Rui Rider', initials: 'RR'))),
     ],
     child: MaterialApp(

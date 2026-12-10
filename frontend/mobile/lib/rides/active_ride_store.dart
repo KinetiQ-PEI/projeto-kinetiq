@@ -8,6 +8,13 @@ class ActiveRide {
 
   final String bikeId;
   final DateTime startedAt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ActiveRide && other.bikeId == bikeId && other.startedAt.isAtSameMomentAs(startedAt);
+
+  @override
+  int get hashCode => Object.hash(bikeId, startedAt.millisecondsSinceEpoch);
 }
 
 class ActiveRideStore {
