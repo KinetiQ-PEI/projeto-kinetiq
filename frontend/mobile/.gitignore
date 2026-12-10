@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Saídas do Gradle dentro de android/
+android/**/build/
+android/**/.gradle/

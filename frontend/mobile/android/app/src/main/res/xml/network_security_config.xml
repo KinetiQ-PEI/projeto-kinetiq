@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Em desenvolvimento o Keycloak e a API são http. Só estes endereços podem usar http:
+     localhost (com adb reverse) e 10.0.2.2 (o PC visto do emulador). -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>
