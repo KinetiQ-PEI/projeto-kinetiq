@@ -192,7 +192,8 @@ uv run tools/heartbox_provision.py --scan                 # ver que placas estã
 uv run tools/heartbox_provision.py --ssid "MeuHotspot"    # pede a password; IP do portátil detetado
 ```
 
-(Sem `uv`: `pip install bleak` e `python3 tools/heartbox_provision.py ...`.)
+(Sem `uv`: `python3 -m pip install -r tools/requirements.txt` e
+`python3 tools/heartbox_provision.py ...`.)
 
 - O portátil e as placas têm de estar na mesma rede, com password (ver a secção sobre a eduroam abaixo).
 - A ESP32-S3 aceita configuração a qualquer momento. A S3-Zero e a CAM só entram em modo BLE
@@ -256,7 +257,7 @@ Os serviços leem o papel de `realm_access.roles` e o id de quem pede do `sub` d
 
 ### Ligar um serviço Spring Boot
 
-Quando o serviço corre **no host** (IDE / `./mvnw spring-boot:run`):
+Quando o serviço corre **no host** (IDE / `mvn spring-boot:run`, com Java 21 e Maven instalado):
 
 ```yaml
 spring:
@@ -276,6 +277,14 @@ spring:
 Quando corre **dentro do compose**, os hosts mudam para `kafka:29092`, `postgres:5432` e `influxdb:8086`.
 O Keycloak emite sempre os tokens com issuer `http://localhost:8180/...`. Dentro do compose, usar
 `jwk-set-uri: http://keycloak:8080/realms/kinetiq/protocol/openid-connect/certs`.
+
+O Dockerfile de `backend/telemetry-processing` lê o schema partilhado em `docs/schemas/telemetry-schema.json`.
+O Compose passa `docs/schemas` como contexto adicional `schemas`. Para construir a imagem diretamente,
+executar a partir da raiz (com Docker BuildKit):
+
+```bash
+docker build --build-context schemas=docs/schemas -t kinetiq-telemetry-processing backend/telemetry-processing
+```
 
 Para consumir o `telemetry.device.raw`, usar `StringDeserializer` na chave (tópico MQTT) e
 `ByteArrayDeserializer` no valor (os payloads dos sensores do PECI não são JSON).
@@ -324,7 +333,9 @@ uv run tools/validate_ingestion.py --expected-per-bike 60
 docker compose run --rm -e SIM_INTERVAL_SECONDS=1 simulator --messages-per-bike 60
 ```
 
-Sem `uv`: `pip install confluent-kafka jsonschema` e `python3 tools/validate_ingestion.py ...`.
+Sem `uv`: `python3 -m pip install -r tools/requirements.txt` e depois
+`python3 tools/validate_ingestion.py ...`. O mesmo ficheiro fixa as dependências das ferramentas Python
+para o smoke test; `uv run` usa as mesmas versões fixas declaradas nos scripts.
 Para analisar mensagens que já passaram, usar `--since-seconds 120` (últimos 2 minutos).
 Ver todas as opções com `--help`.
 

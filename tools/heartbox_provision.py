@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["bleak>=0.22"]
+# dependencies = ["bleak==2.1.1"]
 # ///
 """Aponta as placas ESP32 do Mobile HeartBox (PECI g7) para o Mosquitto do KinetiQ.
 
@@ -12,7 +12,7 @@ Ao receber o IP, cada placa reinicia ao fim de ~5 s e passa a publicar em heartb
 Uso:
     uv run tools/heartbox_provision.py --scan
     uv run tools/heartbox_provision.py --ssid "MeuHotspot" [--password ...] [--broker 172.20.10.2]
-Sem uv: pip install bleak && python3 tools/heartbox_provision.py ...
+Sem uv: python3 -m pip install -r tools/requirements.txt && python3 tools/heartbox_provision.py ...
 """
 
 import argparse

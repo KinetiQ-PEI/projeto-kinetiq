@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["confluent-kafka>=2.6", "jsonschema>=4.23"]
+# dependencies = ["confluent-kafka==2.16.2", "jsonschema==4.26.0"]
 # ///
 """Valida o pipeline de ingestão MQTT -> Kafka (KIQ-44).
 
@@ -20,7 +20,7 @@ máquina, por isso os relógios são os mesmos e a diferença de timestamps é a
 Uso (com a infraestrutura a correr, ver README "Validar o pipeline"):
     uv run tools/validate_ingestion.py --expected-per-bike 60
     uv run tools/validate_ingestion.py --since-seconds 120      # analisa os últimos 2 minutos
-Sem uv: pip install confluent-kafka jsonschema && python3 tools/validate_ingestion.py ...
+Sem uv: python3 -m pip install -r tools/requirements.txt && python3 tools/validate_ingestion.py ...
 """
 
 import argparse
