@@ -95,6 +95,9 @@ class _PairViewState extends ConsumerState<PairView> {
   Widget _scanSection(BuildContext context) {
     final c = AppColors.of(context);
     final scanner = ref.watch(qrScannerProvider);
+    // The tabs stay mounted while hidden (indexedStack), but a hidden tab has tickers off: the camera
+    // only runs while the Ride tab is on screen.
+    final cameraOn = !_manualOpen && TickerMode.valuesOf(context).enabled;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -109,7 +112,7 @@ class _PairViewState extends ConsumerState<PairView> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (!_manualOpen) scanner(context, _controller.lookup),
+                  if (cameraOn) scanner(context, _controller.lookup),
                   const IgnorePointer(
                     child: Center(child: SizedBox.square(dimension: 220, child: CustomPaint(painter: _FramePainter()))),
                   ),
