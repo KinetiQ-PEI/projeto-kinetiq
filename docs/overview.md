@@ -65,10 +65,12 @@ A história de um dia normal no campus, do início ao fim. É também o guião d
 marcados *(previsto)* ainda não estão feitos.
 
 1. **8h30. A Rita, operadora, abre o site de gestão.** Vê quantas bicicletas estão livres, em uso e em
-   manutenção, e o mapa com cada uma no seu hub. Há poucas no hub da estação, onde chega o comboio da manhã.
+   manutenção, e o mapa com cada uma no seu hub *(previsto: hoje o mapa é um desenho provisório)*. Há
+   poucas no hub da estação, onde chega o comboio da manhã.
 2. **9h00. A Ana, funcionária, precisa de ir à biblioteca.** No hub da estação, abre a app, lê o código QR
    de uma bicicleta e a viagem começa. A bicicleta passa a "em uso" e mais ninguém a pode levar.
-3. **Durante a viagem**, a Rita vê a bicicleta a andar no mapa. A app da Ana mostra a velocidade, a bateria
+3. **Durante a viagem**, a Rita vê a bicicleta a andar no mapa *(previsto: hoje só atualiza ao recarregar
+   a página)*. A app da Ana mostra a velocidade, a bateria
    e a autonomia que resta *(previsto: hoje mostra valores de exemplo)*.
 4. **9h10. A Ana atravessa o estaleiro de obras**, uma zona onde as bicicletas não podem entrar. O sistema
    gera um alerta e a Rita vê-o no site *(previsto)*.
@@ -209,10 +211,11 @@ Para cada bloco: a necessidade, a decisão que tomámos por causa dela e só dep
 
 Não definem o problema, mas limitam a solução:
 
-- **RGPD.** A posição de quem pedala é um dado pessoal. Por isso, o detalhe das leituras fica só 30 dias,
-  as viagens 90 dias e o resto só em médias por hora, por bicicleta. Os nomes e emails ficam só no serviço
-  de login, e as restantes tabelas guardam um identificador sem nome. Também existe o direito ao
-  esquecimento: apagar as viagens de uma pessoa.
+- **RGPD.** A posição de quem pedala é um dado pessoal. Por isso, o detalhe das leituras fica só 30 dias
+  (depois ficam médias por hora, por bicicleta), as viagens 90 dias e o histórico de eventos 400 dias. Os
+  nomes e emails ficam só no serviço de login, e as restantes tabelas guardam um identificador sem nome.
+  O direito ao esquecimento apaga as viagens e os eventos de uma pessoa. As regras de limpeza e de
+  esquecimento já existem na base de dados, mas falta corrê-las automaticamente *(previsto)*.
 - **Dados de saúde.** O batimento cardíaco da HeartBox é um dado de saúde, uma categoria especial no RGPD.
   Só se pode recolher com consentimento explícito. Hoje não o guardamos (ver a questão 8).
 - **Hardware.** Temos um conjunto de placas da HeartBox. As placas não dizem a que caixa pertencem, por
@@ -244,7 +247,7 @@ particulares.
 
 ### 2. Testes de stress e escalabilidade: em que escala?
 
-**Hoje:** 5 bicicletas simuladas, uma leitura por segundo cada. Os pedidos ao servidor foram testados com
+**Hoje:** 5 bicicletas simuladas, uma leitura a cada 2 segundos (nos testes de ingestão, uma por segundo). Os pedidos ao servidor foram testados com
 205 bicicletas e 5 000 viagens. Os requisitos pedem 500 leituras por segundo.
 
 - **A. Campus: até 500 bicicletas** (cerca de 500 leituras por segundo). Ganha-se: é o caso principal e
