@@ -6,6 +6,13 @@ normal na frota e porque é que a solução está organizada assim. A implementa
 
 ## 1. O problema
 
+**De onde parte o projeto.** A [mariaBike](https://mariabike.com/en/) (um projeto PRR do grupo MHS) já
+recolhe muitos dados das suas bicicletas elétricas: sensores na bicicleta, smartwatch, app e nuvem. O que
+falta é um sistema que junte esses dados e os transforme em decisões: onde está cada bicicleta, qual
+precisa de atenção, como a frota está a ser usada. As soluções que existem no mercado ficam-se pelo GPS e
+pela bateria. Não acompanham a vida de cada bicicleta, não analisam o uso e são fechadas, por isso
+acrescentar um módulo novo (CO₂, previsão de avarias) obriga a refazê-las.
+
 Uma empresa com um campus grande quer que os funcionários se desloquem entre edifícios de bicicleta.
 Compra umas dezenas de bicicletas elétricas e distribui-as por vários pontos de recolha (hubs) no campus.
 Qualquer funcionário pega numa bicicleta livre, usa-a e deixa-a num hub.
@@ -23,12 +30,18 @@ Sem um sistema, isto torna-se rapidamente difícil de organizar:
 
 **O mesmo problema, em pequeno: uma família.** Um pai compra cinco bicicletas, uma para cada pessoa da
 casa. Não há hubs nem turnos, mas as perguntas são as mesmas: onde está cada bicicleta, se alguma tem um
-problema e quem a está a usar. É a escala mais pequena em que o sistema tem de funcionar.
+problema e quem a está a usar. A frota pessoal está nos objetivos desde o início do projeto ("frotas
+empresariais e proprietários individuais"). É a escala mais pequena em que o sistema tem de funcionar.
 
-**O resultado que queremos:** quem gere a frota vê num só sítio, a qualquer momento, onde está cada
-bicicleta, em que estado está e quais precisam de atenção. Quem pedala pega numa bicicleta livre com o
-telemóvel e devolve-a sem ter de combinar nada com ninguém. Com o tempo, a frota dá os números para
-decidir onde pôr bicicletas e se vale a pena comprar mais.
+**O resultado que queremos:**
+
+- Quem gere a frota vê num só sítio, a qualquer momento, onde está cada bicicleta, em que estado está e
+  quais precisam de atenção.
+- Quem pedala pega numa bicicleta livre com o telemóvel e devolve-a sem ter de combinar nada com ninguém.
+- A frota dá os números para decidir onde pôr bicicletas e se vale a pena comprar mais.
+- Podem juntar-se módulos novos sem mexer no que já existe. Para o provar, há pelo menos dois serviços
+  de valor acrescentado (CO₂ evitado e análise de utilização), um módulo de relatórios (BI) e um de
+  aprendizagem automática (ML).
 
 Para isso, cada bicicleta leva um pequeno dispositivo que envia a posição, a velocidade e a bateria a cada
 poucos segundos. É a partir destas leituras que o sistema sabe o que se passa na frota. Nos testes usamos
@@ -191,3 +204,153 @@ Para cada bloco: a necessidade, a decisão que tomámos por causa dela e só dep
 **Detalhe técnico:** [desenho da arquitetura](architecture.png), [modelos de dados](data-model.md),
 [validação da telemetria](telemetry-processing.md), [gravação da telemetria](telemetry-storage.md) e
 [Fleet Management](../backend/fleet-management/README.md).
+
+## 5. Condicionantes
+
+Não definem o problema, mas limitam a solução:
+
+- **RGPD.** A posição de quem pedala é um dado pessoal. Por isso, o detalhe das leituras fica só 30 dias,
+  as viagens 90 dias e o resto só em médias por hora, por bicicleta. Os nomes e emails ficam só no serviço
+  de login, e as restantes tabelas guardam um identificador sem nome. Também existe o direito ao
+  esquecimento: apagar as viagens de uma pessoa.
+- **Dados de saúde.** O batimento cardíaco da HeartBox é um dado de saúde, uma categoria especial no RGPD.
+  Só se pode recolher com consentimento explícito. Hoje não o guardamos (ver a questão 8).
+- **Hardware.** Temos um conjunto de placas da HeartBox. As placas não dizem a que caixa pertencem, por
+  isso duas caixas ao mesmo tempo misturam os dados. Na universidade, a rede eduroam não deixa as placas
+  falar com o portátil, e temos de usar um hotspot.
+- **Licença.** O connector que grava o histórico tem uma licença de avaliação, que não é open source. A
+  equipa decidiu mantê-lo por agora.
+
+## 6. Questões em aberto
+
+Estas são as perguntas que o orientador fez no email de 11/12. Para cada uma pomos o que existe hoje,
+as opções e o que a equipa sugere. **Nada disto está decidido.**
+
+### 1. App móvel: para quem e para quê?
+
+**Hoje:** a app é do rider. Serve para ler o QR e começar a viagem, ver a viagem, terminá-la, reportar
+uma avaria e ver o CO₂ poupado. A frota pessoal está nos objetivos desde a MS1, e nessa altura a
+arquitetura previa um painel de uso pessoal. Os Termos e Condições também têm uma parte para clientes
+particulares.
+
+- **A. Só para o rider, como hoje.** Ganha-se: um só utilizador, com uma app simples. Perde-se: na família,
+  o dono só vê a frota no site.
+- **B. Rider + uma vista do dono no telemóvel.** Ganha-se: encaixa na família, onde o dono não está num
+  escritório. Perde-se: mais ecrãs e papéis na app.
+- **C. Sem app: o QR abre uma página web.** Ganha-se: nada para instalar. Perde-se: os dados ao vivo e o
+  reporte de avarias ficam piores, e deita-se fora trabalho já feito.
+
+**Sugestão da equipa:** A para a MS4. B se a família passar a ser um caso a suportar. *Por decidir convosco.*
+
+### 2. Testes de stress e escalabilidade: em que escala?
+
+**Hoje:** 5 bicicletas simuladas, uma leitura por segundo cada. Os pedidos ao servidor foram testados com
+205 bicicletas e 5 000 viagens. Os requisitos pedem 500 leituras por segundo.
+
+- **A. Campus: até 500 bicicletas** (cerca de 500 leituras por segundo). Ganha-se: é o caso principal e
+  bate com os requisitos. Perde-se: não mostra o comportamento a nível de cidade.
+- **B. Cidade: milhares de bicicletas.** Ganha-se: prova a escalabilidade a sério. Perde-se: é preciso
+  mais máquinas e tempo, e não é o nosso caso de uso.
+- **C. Aumentar a carga até o sistema falhar.** Ganha-se: ficamos a saber o limite, seja ele qual for.
+  Perde-se: o resultado depende da máquina onde corre.
+
+**Sugestão da equipa:** A como objetivo e C para saber a margem. A família (5 bicicletas) é o caso mais
+pequeno e já funciona hoje. *Por decidir convosco.*
+
+### 3. Demonstração da MS4: qual é o cenário?
+
+**Hoje:** não está definido. A [secção 3](#3-um-dia-na-frota) é a nossa proposta de história. No
+calendário da equipa, a MS4 inclui o módulo de CO₂ e a análise de utilização.
+
+- **A. "Um dia na frota"**, com 5 bicicletas simuladas e um telemóvel real com a app. Ganha-se: mostra o
+  problema de ponta a ponta. Perde-se: os passos previstos ficam de fora ou aparecem simulados.
+- **B. A + as placas da HeartBox numa bicicleta real.** Ganha-se: dados de hardware real. Perde-se: risco
+  na demo (rede, placas) e depende da questão 8.
+- **C. Foco na robustez:** desligar serviços a meio e mostrar que não se perde nada. Ganha-se: prova a
+  qualidade técnica. Perde-se: diz pouco sobre o problema da frota.
+
+**Sugestão da equipa:** A, terminando com as estatísticas e o CO₂ do dia (passos 8 e 9), e com um
+momento de C (desligar um serviço e ver a frota a recuperar). *Por decidir convosco.*
+
+### 4. Porquê guardar a última posição no PostgreSQL, se o InfluxDB aceita consultas?
+
+**Hoje:** a última posição de cada bicicleta fica no PostgreSQL. O mapa precisa de saber em que zona está
+cada bicicleta (proibida, hub, área do campus) e de a juntar ao estado e às avarias numa só consulta. Isso
+é calculado uma vez, quando a leitura chega. O site volta a pedir os dados a cada 30 segundos.
+
+- **A. Manter no PostgreSQL.** Ganha-se: a zona é calculada uma vez e a consulta do mapa é simples.
+  Perde-se: há uma cópia a mais da posição.
+- **B. Ler a última posição do InfluxDB e calcular a zona no serviço.** Ganha-se: uma só fonte para as
+  posições. Perde-se: a lógica das zonas sai da base de dados e cada pedido do mapa junta duas bases.
+- **C. Cache no site, com as atualizações ao vivo.** Ganha-se: menos pedidos ao servidor. Perde-se:
+  continua a precisar de A ou B para quando o site abre.
+
+**Sugestão da equipa:** A agora, e C quando as atualizações ao vivo existirem. *Por decidir convosco.*
+
+### 5. Alertas: que alertas? Da frota ou de uma família?
+
+**Hoje:** os tipos estão definidos (bateria baixa, zona proibida, manutenção necessária, perda de sinal,
+anomalia do ML), e o site já mostra alertas. Mas ainda nada os gera.
+
+- **A. Alertas da frota para o operador:** bateria baixa, zona proibida, sem sinal e avaria reportada.
+  Ganha-se: responde aos problemas da secção 1. Perde-se: na família, não diz nada ao dono no telemóvel.
+- **B. A + alertas pessoais para o dono:** a bicicleta saiu de casa fora de horas (furto?), ou uma queda
+  detetada pela HeartBox. Ganha-se: dá valor à família. Perde-se: precisa de notificações no telemóvel e
+  de regras por pessoa.
+- **C. Só anomalias detetadas pelo ML.** Ganha-se: alertas mais "inteligentes". Perde-se: precisa de
+  histórico para treinar, e não estaria pronto para a MS4.
+
+**Sugestão da equipa:** A para a MS4, com regras simples e configuráveis. O ML vem depois. *Por decidir
+convosco.*
+
+### 6. Manutenção: faz sentido gerir as reparações?
+
+**Hoje:** há tickets. São abertos pelo operador, por um alerta ou pelo rider. Um técnico aceita o ticket
+e resolve-o, e a bicicleta fica reparada ou é retirada da frota.
+
+- **A. Manter como está.** Ganha-se: o trabalho já está feito e testado. Perde-se: uma empresa (ou um
+  pai) não gere uma oficina, porque a reparação é feita fora.
+- **B. Simplificar.** A avaria é registada com o motivo, a bicicleta fica indisponível e o operador
+  volta a pô-la disponível (ou retira-a) depois da reparação. Tudo fica no histórico e deixa de haver o
+  papel de técnico. Ganha-se: responde ao problema (saber, tirar de circulação, lembrar) sem gerir a
+  reparação. Perde-se: é preciso alterar o código e os requisitos (o técnico era um ator).
+- **C. Só marcar como "avariada", sem histórico.** Ganha-se: o mínimo possível. Perde-se: deixa de se
+  saber que bicicletas avariam muitas vezes.
+
+**Sugestão da equipa:** B. *Por decidir convosco.*
+
+### 7. Estatísticas da frota: quais?
+
+**Hoje:** bicicletas por estado, viagens em curso e a variação face a ontem, duração média das viagens e
+bicicletas por zona. O histórico já guarda, por hora e por bicicleta, a velocidade média, a bateria média
+e os km feitos.
+
+- **A. Estatísticas de utilização**, que respondem a perguntas do dono:
+  - Tenho bicicletas a mais? (percentagem do tempo em uso)
+  - Onde e quando fazem falta? (viagens por hub e por hora)
+  - Quais estão paradas há dias?
+
+  Ganha-se: ligadas ao problema da secção 1. Perde-se: pouco, porque os dados já existem.
+- **B. A + sustentabilidade:** km pedalados e CO₂ evitado, por pessoa e no total. Ganha-se: útil para
+  relatórios da empresa. Perde-se: o cálculo do CO₂ tem de ser definido e explicado.
+- **C. A + previsão de procura por hub (ML).** Ganha-se: ajuda a decidir para onde levar bicicletas.
+  Perde-se: precisa de semanas de histórico, e não estaria pronto para a MS4.
+
+**Sugestão da equipa:** A e B na MS4, como está no calendário da equipa, e C depois. *Por decidir
+convosco.*
+
+### 8. HeartBox: o que fazer com as medidas?
+
+**Hoje:** as placas medem o batimento cardíaco, as quedas, a temperatura (câmara térmica), a distância a
+obstáculos e o GPS. Os dados chegam ao sistema, mas são ignorados: não seguem o formato das bicicletas
+nem dizem a que bicicleta pertencem.
+
+- **A. Usar só o GPS**, como prova de que o sistema funciona com hardware real. Ganha-se: simples, e sem
+  dados de saúde. Perde-se: o resto das placas fica sem uso.
+- **B. A + deteção de quedas como alerta de segurança.** Ganha-se: dá valor real (alguém caiu e precisa
+  de ajuda), sobretudo na família. Perde-se: é preciso associar a placa a uma bicicleta e ter uma
+  notificação.
+- **C. B + batimento cardíaco e esforço na app do rider.** Ganha-se: aproveita o projeto de PECI. Perde-se:
+  dados de saúde, com consentimento explícito, e não resolve o problema da frota.
+
+**Sugestão da equipa:** A, e B se houver tempo. C fica fora do âmbito. *Por decidir convosco.*
