@@ -1,6 +1,13 @@
 # projeto-kinetiq
 KinetiQ PEI 2026/2027
 
+O **KinetiQ** serve para gerir uma frota de bicicletas partilhadas. Quem gere a frota vê onde está cada
+bicicleta, em que estado está e quais precisam de atenção. Quem pedala pega numa bicicleta livre com o
+telemóvel. O caso principal é uma empresa com um campus, e uma família com algumas bicicletas é a versão
+pequena do mesmo problema.
+
+**[Visão geral do projeto →](docs/overview.md)** (problema, quem usa, um dia na frota e o porquê da arquitetura)
+
 ## Ambiente base (Docker Compose)
 
 Infraestrutura partilhada pelos serviços Spring Boot. Requisitos: Docker + Docker Compose v2.
