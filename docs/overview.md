@@ -71,3 +71,123 @@ marcados *(previsto)* ainda não estão feitos.
    o CO₂ evitado *(previsto)*.
 9. **No telemóvel, a Ana vê** as viagens que fez e quanto CO₂ poupou *(previsto: hoje mostra valores de
    exemplo)*.
+
+## 4. Como a solução está organizada
+
+Cada bloco existe por causa de uma necessidade da frota. A figura segue o
+[desenho da arquitetura](architecture.png) da equipa: cada caixa diz primeiro para que serve e, entre
+parênteses, com que tecnologia. As caixas a tracejado são previstas e ainda não estão feitas.
+
+```mermaid
+flowchart LR
+    subgraph FONTES["Fontes de dados"]
+        ESP["Sensores nas bicicletas<br/>(ESP32, HeartBox)"]
+        SIM["Bicicletas simuladas<br/>(simulador)"]
+    end
+
+    subgraph RT["Caminho em tempo real"]
+        MQTT["Receber as leituras<br/>(MQTT)"]
+        SRC["Passar para o canal<br/>(MQTT Source)"]
+        TP["Validar as leituras<br/>(Telemetry Processing)"]
+        ISINK["Guardar no histórico<br/>(InfluxDB Sink)"]
+        WS["Enviar ao vivo<br/>(WebSocket)"]
+    end
+
+    KAFKA[["Canal de eventos<br/>(Kafka)"]]
+
+    subgraph OP["Caminho operacional"]
+        FM["Gestão da frota<br/>(Fleet Management)"]
+        ML["Anomalias e previsão<br/>(ML)"]
+        BI["Relatórios<br/>(BI)"]
+        CORE["API para os clientes<br/>(Core API)"]
+        JDBC["Guardar alertas e eventos<br/>(JDBC Sink)"]
+        KC["Login e papéis<br/>(Keycloak)"]
+    end
+
+    subgraph DADOS["Dados"]
+        INFLUX[("Histórico das leituras<br/>(InfluxDB)")]
+        PG[("Estado da frota e zonas<br/>(PostgreSQL + PostGIS)")]
+    end
+
+    GW["Entrada única<br/>(API Gateway + reverse proxy)"]
+
+    subgraph CLIENTES["Quem usa"]
+        WEB["Site de gestão<br/>operador, técnico, analista"]
+        APP["App do rider"]
+    end
+
+    ESP --> MQTT
+    SIM --> MQTT
+    MQTT --> SRC --> KAFKA
+    KAFKA <--> TP
+    KAFKA --> ISINK --> INFLUX
+    KAFKA --> WS
+    KAFKA <--> FM
+    KAFKA --> JDBC --> PG
+    FM --> PG
+    INFLUX --> ML
+    INFLUX --> BI
+    ML --> KAFKA
+    FM --> CORE
+    BI --> CORE
+    KC --> PG
+    CORE --> GW
+    WS --> GW
+    KC -.- GW
+    GW <--> WEB
+    GW <--> APP
+
+    classDef planned stroke-dasharray: 5 5
+    class WS,ML,BI,CORE,JDBC,GW planned
+```
+
+Enquanto a entrada única não existe, o site e a app falam diretamente com a gestão da frota e com o login.
+
+Para cada bloco: a necessidade, a decisão que tomámos por causa dela e só depois a tecnologia.
+
+- **Receber as leituras.** Os dispositivos são pequenos, gastam pouca bateria, estão em redes instáveis e
+  enviam uma leitura a cada poucos segundos. Por isso, usamos um protocolo leve feito para dispositivos,
+  em que o dispositivo só envia e não precisa de saber quem vai ler. *Tecnologia: MQTT (Mosquitto),
+  que as placas da HeartBox já usavam.*
+- **Canal de eventos.** Várias partes do sistema precisam das mesmas leituras (validação, histórico, mapa,
+  alertas), cada uma ao seu ritmo. Se uma estiver em baixo, não pode perder nada nem atrasar as outras.
+  Por isso, tudo passa por um registo central que guarda as mensagens durante dias e deixa cada parte
+  retomar onde ficou. Assim podemos juntar um módulo novo (CO₂, previsão) sem mexer nos que já existem.
+  *Tecnologia: Apache Kafka, com Kafka Connect para ligar o MQTT e as bases de dados sem código nosso.*
+- **Validar as leituras.** Um dispositivo com defeito ou um GPS que salta não pode estragar o histórico
+  nem o mapa. Por isso, cada leitura é verificada antes de alguém a usar, e as rejeitadas ficam guardadas
+  à parte para se perceber o que correu mal. *Tecnologia: serviço Telemetry Processing (Spring Boot).*
+- **Histórico das leituras.** As estatísticas e a previsão precisam de meses de leituras e de perguntas
+  como "qual foi a média por hora esta semana". Por isso, usamos uma base de dados feita para valores ao
+  longo do tempo. Guarda o detalhe durante 30 dias e as médias por hora durante mais de um ano.
+  *Tecnologia: InfluxDB.*
+- **Gestão da frota.** O estado de cada bicicleta tem regras que nunca se podem quebrar: uma bicicleta em
+  uso tem exatamente uma viagem, e uma avariada não pode ser levada. O mapa precisa de saber em que zona
+  está cada bicicleta. Por isso, há um só serviço que muda o estado, com as regras num só sítio, e uma base
+  de dados que também as garante e sabe trabalhar com zonas. O serviço também lê as leituras validadas,
+  para saber a última posição e a zona de cada bicicleta e registar as viagens. *Tecnologia: serviço Fleet
+  Management (Spring Boot), PostgreSQL com PostGIS.* Há duas bases de dados porque respondem a perguntas diferentes: "como
+  está a frota agora" e "o que aconteceu ao longo do tempo". Ver a questão sobre a última posição.
+- **Login e papéis.** Cada pessoa só vê o que o seu papel permite, e não queremos guardar passwords nós
+  próprios. Por isso, a identidade fica num serviço dedicado e os nossos serviços só confirmam quem fez o
+  pedido. *Tecnologia: Keycloak.*
+- **Alertas** *(previsto)*. Zona proibida, bateria baixa, perda de sinal: alguém tem de saber sem estar a
+  olhar para o mapa. Os alertas são publicados no canal de eventos, pelo módulo de ML ou por regras
+  sobre as leituras, e guardados para o site os mostrar. Que alertas ter é uma questão em aberto.
+- **Atualizações ao vivo** *(previsto)*. O mapa e a app têm de mostrar a frota a mexer sem estarem
+  sempre a perguntar ao servidor. Por isso, o servidor envia as mudanças a quem está a ver.
+  *Tecnologia: serviço WebSocket.*
+- **Análise e previsão** *(previsto)*. Horas de pico, falta de bicicletas por hub, CO₂ evitado e
+  anomalias. São módulos à parte que leem o histórico, para não pesarem na gestão da frota. *Tecnologia:
+  Python (ML) e um módulo de BI.*
+- **API para os clientes e entrada única** *(previstas)*. O site e a app precisam de dados de vários
+  serviços (estado da frota, relatórios). Uma API junta-os, e um só ponto de entrada trata da segurança e
+  deixa os serviços mudar sem mexer nos clientes. *Tecnologia: Core API e API Gateway, atrás de um reverse
+  proxy.*
+- **Site de gestão e app.** Quem gere a frota precisa de um ecrã grande, com mapa e tabelas. Quem pedala
+  precisa do telemóvel, para ler o QR durante a viagem. *Tecnologia: React (site) e Flutter (app, Android
+  e iOS com o mesmo código).*
+
+**Detalhe técnico:** [desenho da arquitetura](architecture.png), [modelos de dados](data-model.md),
+[validação da telemetria](telemetry-processing.md), [gravação da telemetria](telemetry-storage.md) e
+[Fleet Management](../backend/fleet-management/README.md).
