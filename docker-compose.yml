@@ -310,6 +310,27 @@ services:
       start_period: 30s
     restart: unless-stopped
 
+  # API Gateway (KIQ-73): ponto de entrada único dos clientes (dashboard web, app) em http://localhost:8080
+  #   /api/** → Fleet Management, sem o prefixo /api (ex.: /api/bikes → fleet-management:8081/bikes).
+  #   Valida o token do Keycloak antes de encaminhar: sem token válido responde 401 e o pedido não sai daqui.
+  #   docker compose --profile app up -d --build api-gateway
+  api-gateway:
+    build: ./backend/api-gateway
+    profiles: [app]
+    depends_on:
+      fleet-management:
+        condition: service_started
+      keycloak:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      FLEET_MANAGEMENT_URL: http://fleet-management:8081
+      # Issuer dos tokens é sempre localhost:8180; as chaves vêm pela rede interna
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/kinetiq
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/kinetiq/protocol/openid-connect/certs
+    restart: unless-stopped
+
   # Authentication Service: http://localhost:8180 (consola de admin)
   # O realm "kinetiq" (papéis, clientes e utilizadores de teste) é importado de infra/keycloak/ no arranque.
   # O import só acontece se o realm ainda não existir: para apanhar alterações ao ficheiro, apagar o

@@ -31,6 +31,14 @@ Credenciais por omissão em [.env.example](.env.example). Para alterar, copiar p
 | PostgreSQL 17 + PostGIS | `localhost:5432`      | `postgres:5432`       | dados operacionais (BD `kinetiq`)          |
 | Keycloak 26   | http://localhost:8180           | `keycloak:8080`       | autenticação (admin / admin)               |
 
+Serviços da aplicação (perfil `app`: `docker compose --profile app up -d --build`):
+
+| Serviço          | Host (o teu PC)       | Dentro do compose         | Para quê                                              |
+|------------------|-----------------------|---------------------------|-------------------------------------------------------|
+| API Gateway      | http://localhost:8080 | `api-gateway:8080`        | entrada única dos clientes: `/api/**` → serviços ([README](backend/api-gateway/README.md)) |
+| Fleet Management | http://localhost:8081 | `fleet-management:8081`   | estado da frota, viagens, manutenção ([README](backend/fleet-management/README.md)) |
+
+Os clientes (dashboard, app) chamam sempre a API Gateway, em `/api/...`.
 A porta 8080 do host fica livre para o API Gateway. O Telemetry Processing usa a porta 8080
 apenas dentro do contentor para `/actuator/health`; o Fleet Management responde em
 `http://localhost:8081/actuator/health`. Ambos têm healthcheck no perfil `app`.
@@ -259,6 +267,8 @@ TOKEN=$(curl -s http://localhost:8180/realms/kinetiq/protocol/openid-connect/tok
   -d grant_type=client_credentials -d client_id=kinetiq-api -d client_secret=kinetiq-api-dev-secret \
   | jq -r .access_token)
 
+# pela API Gateway (como os clientes) ou diretamente no Fleet Management
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/bikes/MB-2026-001/state
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/bikes/MB-2026-001/state
 ```
 
