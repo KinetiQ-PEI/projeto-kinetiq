@@ -49,6 +49,7 @@ PROCESSED_TOPIC = "telemetry.device.processed"
 TOPIC_TEMPLATE = "kinetiq/bikes/{bike_id}/telemetry"
 DEFAULT_RATES = "250,500,750,1000"
 DEFAULT_STEP_SECONDS = 60.0
+DEFAULT_WARMUP_SECONDS = 15.0
 DEFAULT_BIKES = 500
 DEFAULT_MAX_LATENCY_MS = 500.0  # RNF14
 TARGET_RATE_TOLERANCE = 0.95  # o gerador tem de atingir 95% da cadência pedida
@@ -110,6 +111,20 @@ class StepResult:
     persisted_expected: int | None = None
 
 
+def latency_timeline(received, window_ms=10_000):
+    """p95 da latência por janelas de window_ms, pela hora de publicação. Mostra se a latência alta
+    é constante (o pipeline não aguenta) ou um pico isolado (pausa de GC, rebalanceamento, arranque).
+    received: lista de (latência ms, timestamp do registo no processed)."""
+    if not received:
+        return []
+    published = [(stamp - latency, latency) for latency, stamp in received]
+    start = min(p for p, _ in published)
+    windows = {}
+    for p, latency in published:
+        windows.setdefault(int((p - start) // window_ms), []).append(latency)
+    return [percentile(windows[w], 95) if w in windows else None for w in range(max(windows) + 1)]
+
+
 def summarize(step, seen, max_latency_ms):
     """Resume um patamar. seen: eventId -> (latência ms, timestamp do registo no processed).
     Não depende do MQTT nem do Kafka (testável à parte)."""
@@ -135,6 +150,7 @@ def summarize(step, seen, max_latency_ms):
         "latency_p95_ms": percentile(latencies, 95) if latencies else None,
         "latency_p99_ms": percentile(latencies, 99) if latencies else None,
         "latency_max_ms": max(latencies) if latencies else None,
+        "latency_p95_per_10s": latency_timeline(received),
         "persisted_points": step.persisted_points,
         "persisted_expected": step.persisted_expected,
         "persisted_after_s": step.persisted_after_s,
@@ -381,6 +397,8 @@ def main():
     parser.add_argument("--rates", type=parse_rates, default=parse_rates(DEFAULT_RATES),
                         help=f"cadências dos patamares em msg/s (por omissão {DEFAULT_RATES})")
     parser.add_argument("--step-seconds", type=float, default=DEFAULT_STEP_SECONDS)
+    parser.add_argument("--warmup-seconds", type=float, default=DEFAULT_WARMUP_SECONDS,
+                        help="aquecimento à primeira cadência, não avaliado (0 para desligar)")
     parser.add_argument("--bikes", type=int, default=DEFAULT_BIKES, help="bicicletas simuladas (1-999)")
     parser.add_argument("--max-latency-ms", type=float, default=DEFAULT_MAX_LATENCY_MS)
     parser.add_argument("--drain-timeout", type=float, default=DEFAULT_DRAIN_TIMEOUT,
@@ -423,6 +441,20 @@ def main():
         client, state = connect_mqtt(args.mqtt_host, args.mqtt_port, args.mqtt_username,
                                      args.mqtt_password, args.drain_timeout)
         expected_total = 0
+        if args.warmup_seconds > 0:
+            # Aquecimento não avaliado: o primeiro envio do Telemetry Processing cria o producer Kafka e
+            # vai buscar os metadados do processed; o JIT e as ligações também aquecem aqui.
+            print(f"\n== Aquecimento: {args.warmup_seconds:g} s a {args.rates[0]} msg/s (não avaliado)", flush=True)
+            warmup = publish_step(client, state, args.rates[0], args.warmup_seconds, args.bikes, run_year,
+                                  rng, stamps)
+            warmup_end = time.monotonic()
+            wait_acks(state, warmup, args.drain_timeout)
+            wait_processed(collector, warmup, max(1.0, args.drain_timeout - (time.monotonic() - warmup_end)))
+            expected_total += collector.count_of(warmup.acked)
+            seen = collector.snapshot()
+            latencies = [seen[e][0] for e in warmup.acked if e in seen]
+            if latencies:
+                print(f"  {len(latencies)} mensagens, latência máx. {max(latencies)} ms", flush=True)
         for rate in args.rates:
             print(f"\n== Patamar {rate} msg/s", flush=True)
             step = publish_step(client, state, rate, args.step_seconds, args.bikes, run_year, rng, stamps)
@@ -436,6 +468,8 @@ def main():
             summaries.append(summary)
             for name, passed, detail in checks:
                 print(f"  [{'OK' if passed else 'FALHA'}] {name}: {detail}", flush=True)
+            print("  p95 por janela de 10 s (ms): "
+                  + " ".join(str(p) for p in summary["latency_p95_per_10s"]), flush=True)
             if not summary["passed"] and not args.keep_going:
                 print("  Ponto de rutura atingido; a parar (--keep-going para continuar).")
                 break

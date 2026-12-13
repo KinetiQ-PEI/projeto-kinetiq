@@ -6,8 +6,8 @@ import unittest
 
 from jsonschema import Draft7Validator, FormatChecker
 
-from tools.stress_test_pipeline import (StepResult, Timestamps, bike_id, make_event, parse_flux_count,
-                                        parse_rates, summarize)
+from tools.stress_test_pipeline import (StepResult, Timestamps, bike_id, latency_timeline, make_event,
+                                        parse_flux_count, parse_rates, summarize)
 
 SCHEMA = json.loads((Path(__file__).resolve().parents[2] / "docs" / "schemas" / "telemetry-schema.json")
                     .read_text(encoding="utf-8"))
@@ -84,6 +84,19 @@ class StressSummaryTest(unittest.TestCase):
 
         self.assertFalse(check(checks, "InfluxDB"))
         self.assertFalse(summary["passed"])
+
+
+class LatencyTimelineTest(unittest.TestCase):
+    def test_isolated_spike_shows_in_its_own_window(self):
+        # 30 s a 10 msg/s; entre os 10 e os 20 s a latência sobe para 2000 ms
+        received = []
+        for i in range(300):
+            published = 1_000_000 + i * 100
+            latency = 2000 if 10_000 <= i * 100 < 20_000 else 10
+            received.append((latency, published + latency))
+
+        self.assertEqual([10, 2000, 10], latency_timeline(received))
+        self.assertEqual([], latency_timeline([]))
 
 
 class StressParsingTest(unittest.TestCase):

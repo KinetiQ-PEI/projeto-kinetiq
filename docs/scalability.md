@@ -131,11 +131,10 @@ Máquina: _(CPU, RAM, SO)_ · Data: _(dd/mm/aaaa)_ · Commit: _(hash)_
 ### Stress
 
 | msg/s pedidas | enviadas | perdidas | processadas/s | p95 (ms) | p99 (ms) | InfluxDB completo após (s) | Resultado |
-|---|---|---|---|---|---|---|---|
-| 250 | | | | | | | |
-| 500 | | | | | | | |
-| 750 | | | | | | | |
-| 1000 | | | | | | | |
+| 250 | 14999 | 0 | 250 | 13 | 19 | 0,36 | OK |
+| 500 | 29998 | 0 | 500 | 28 | 48 | 0,18 | OK |
+| 750 | 44998 | 0 | 750 | 41 | 52 | 0,50 | OK |
+| 1000 | 59998 | 0 | 1000 | 89 | 135 | 0,52 | OK |
 
 Máxima cadência sustentada: _ msg/s · Ponto de rutura: _ msg/s · Primeiro limite atingido: _(gerador,
 MQTT Source, processamento ou InfluxDB Sink)_
