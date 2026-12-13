@@ -36,6 +36,22 @@
       }
     },
     {
+      "clientId": "kinetiq-mobile",
+      "name": "KinetiQ Rider (app móvel)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["pt.ua.kinetiq.rider:/oauthredirect"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "pt.ua.kinetiq.rider:/oauthredirect"
+      }
+    },
+    {
       "clientId": "kinetiq-api",
       "name": "KinetiQ API (serviços internos)",
       "enabled": true,

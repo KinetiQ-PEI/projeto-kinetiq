@@ -49,6 +49,8 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          # Uma cache por modulo: com a chave partilhada so ficava a do primeiro job a terminar
+          cache-dependency-path: ${{ matrix.module }}/pom.xml
 
       - name: Run Maven unit tests (${{ matrix.module }})
         working-directory: ${{ matrix.module }}
@@ -75,6 +77,7 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
           cache: maven
+          cache-dependency-path: backend/fleet-management/pom.xml
 
       - name: Run Maven verify (Testcontainers + PostGIS)
         working-directory: backend/fleet-management

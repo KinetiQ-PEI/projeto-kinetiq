@@ -68,7 +68,7 @@ marcados *(previsto)* ainda não estão feitos.
    manutenção, e o mapa com cada uma no seu hub *(previsto: hoje o mapa é um desenho provisório)*. Há
    poucas no hub da estação, onde chega o comboio da manhã.
 2. **9h00. A Ana, funcionária, precisa de ir à biblioteca.** No hub da estação, abre a app, lê o código QR
-   de uma bicicleta e a viagem começa *(previsto: a app ainda não está ligada ao sistema)*. A bicicleta passa a "em uso" e mais ninguém a pode levar.
+   de uma bicicleta e a viagem começa. A bicicleta passa a "em uso" e mais ninguém a pode levar.
 3. **Durante a viagem**, a Rita vê a bicicleta a andar no mapa *(previsto: hoje só atualiza ao recarregar
    a página)*. A app da Ana mostra a velocidade, a bateria
    e a autonomia que resta *(previsto: hoje mostra valores de exemplo)*.
@@ -76,8 +76,7 @@ marcados *(previsto)* ainda não estão feitos.
    gera um alerta e a Rita vê-o no site *(previsto)*.
 5. **9h15. A Ana sente o travão a falhar.** Na app, termina a viagem com "Reportar avaria" e escreve o que
    se passa. A bicicleta sai logo de circulação e ninguém a consegue levar até ser vista. A Rita vê-a no
-   mapa, marcada como avariada, no sítio onde ficou *(previsto na app: hoje a avaria só pode ser reportada
-   diretamente na API)*.
+   mapa, marcada como avariada, no sítio onde ficou.
 6. **11h00. A bicicleta é reparada** e volta a ficar disponível, e a avaria fica no histórico da bicicleta.
    *Quem faz este passo, e com que detalhe, está em discussão: ver a questão sobre a manutenção.*
 7. **Ao longo do dia**, as bicicletas que ficam com pouca bateria ou deixam de dar sinal geram alertas
