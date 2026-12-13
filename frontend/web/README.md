@@ -80,7 +80,7 @@ Para mudar de utilizador: menu do utilizador → **Sign out**, e entrar com outr
 
 1. Na raiz: `docker compose --profile app up -d --build fleet-management` (arranca também o Postgres, o
    Kafka e o Keycloak; o Fleet Management fica em `localhost:8081`, o Keycloak em `localhost:8180`).
-2. Em `frontend/web/.env`: `VITE_REAL_API=bikes,maintenance,alerts` (ou só algumas áreas), e depois
+2. Em `frontend/web/.env`: `VITE_REAL_API=overview,bikes,maintenance,alerts` (ou só algumas áreas), e depois
    `npm run dev`.
 3. Abrir http://localhost:5173 e entrar com um dos utilizadores de teste acima.
 
@@ -88,15 +88,33 @@ A base de dados começa com as bicicletas `MB-2026-001` a `MB-2026-005` (migraç
 ainda sem bateria, posição nem zona (a lista mostra "—"). A lista, o detalhe (`/bikes/MB-2026-001`), o
 histórico e as transições, e os tickets (criar, claim e resolve) foram testados com o Fleet Management a correr.
 
+**Overview na API** (`overview`): o resumo da frota, os KPIs, as zonas e as bicicletas por zona vêm do Fleet
+Management (pacote `overview`, KIQ-50), e os alertas da área `alerts`. Com `overview` na API, o Live map também
+lê as zonas de `GET /zones`. Diferenças para os dados falsos:
+
+- `avgTripMinutes` vem a `null` quando nenhuma viagem terminou nos últimos 7 dias: o cartão mostra "—".
+- `GET /zones/stats` também traz as zonas proibidas (ex.: `CONSTRUCTION_SITE`), por isso aparecem na tabela
+  "Zones" com "All zones". O filtro de zona continua a mostrar só os hubs (`kind` = `HUB`).
+- As bicicletas por zona vêm de `bike_positions`: sem posições gravadas, a tabela mostra tudo a 0.
+- Os alertas podem vir com `zoneId` a `null` (a linha não mostra zona).
+
+A utilização por hora e os turnos ainda não têm endpoint (`/fleet/usage/hourly`, `/fleet/shifts`): usam sempre
+dados falsos, mesmo com `overview` na API, e a página diz "Sample data" no gráfico e no filtro "Shift".
+
+Cada cartão do Overview carrega e falha à parte: se um pedido falha, só esse cartão mostra o erro (com o código
+HTTP) e um botão "Retry", e o resto da página continua a funcionar. Se uma atualização automática (de 30 em
+30 s) falhar, o cartão mantém os últimos dados e avisa que não os conseguiu atualizar.
+
 ### Endpoints que o frontend espera (a confirmar com o backend)
 
 | Página | Endpoint | Dados | Origem no backend |
 |---|---|---|---|
-| Overview | `GET /fleet/summary` | Nome da frota, bicicletas registadas, contagem por estado | Vista `v_fleet_state_counts` |
-| Overview | `GET /fleet/kpis` | Viagens ativas, duração média | A definir |
-| Overview | `GET /fleet/usage/hourly` | Bicicletas em uso por hora | InfluxDB (`bike_telemetry_hourly`) |
-| Overview | `GET /zones`, `GET /zones/stats` | Zonas (código + nome) e bicicletas por zona e estado | Tabela `zones` |
-| Overview | `GET /alerts?status=open` | Alertas abertos (`FleetAlertEvent` + `handling`) | Tabela `alerts`; `handling` derivado de `acknowledged_at` e de `maintenance_tickets.alert_id` |
+| Overview | `GET /fleet/summary` | Nome da frota, bicicletas registadas, contagem por estado | ✅ Já existe (KIQ-50). Vista `v_fleet_state_counts` |
+| Overview | `GET /fleet/kpis` | Viagens ativas, diferença para há 24 h, duração média (`null` sem viagens terminadas em 7 dias) | ✅ Já existe (KIQ-50). Tabela `trips` |
+| Overview | `GET /fleet/usage/hourly` | Bicicletas em uso por hora | Ainda não existe (dados falsos com aviso). InfluxDB (`bike_telemetry_hourly`) |
+| Overview | `GET /fleet/shifts` | Opções do filtro de turno | Ainda não existe (dados falsos com aviso) |
+| Overview | `GET /zones`, `GET /zones/stats` | Zonas (código, nome, `kind`, `bounds`) e bicicletas por zona e estado (hubs e zonas proibidas) | ✅ Já existe (KIQ-50). Tabelas `zones` e `bike_positions` |
+| Overview | `GET /alerts?status=open` | Alertas abertos (`FleetAlertEvent` + `handling`) | ✅ Já existe (PR #15). Tabela `alerts`; `handling` derivado de `acknowledged_at` e de `maintenance_tickets.alert_id` |
 | Overview | `POST /alerts/{alertId}/acknowledge` | Marcar um alerta como visto (fica no histórico) | `alerts.acknowledged_at` |
 | Overview, Bikes | `POST /maintenance-tickets` | Criar ticket (`alertId`, `bikeId`, `reason`): a partir de um alerta no Overview, ou com "Send to maintenance" na página Bikes (`alertId` a `null`) | ✅ Já existe (PR #15). Bicicleta `AVAILABLE`: faz internamente a transição `SEND_TO_MAINTENANCE`; `IN_USE`: continua em uso e vai para manutenção no `END_TRIP`; `IN_MAINTENANCE`: fica como está |
 | Bikes | `GET /bikes` | Lista com `bikeId`, `state`, `stateChangedAt`, `batteryLevel`, `zoneCode`, `zoneName`, `openTickets` (pesquisa e filtros feitos no browser) | ✅ Já existe (Fleet Management). Vista `v_bike_overview` |
@@ -151,7 +169,7 @@ As páginas **Draft** já se podem navegar, mas usam só dados falsos, são só 
 
 | Rota | Página | Estado |
 |---|---|---|
-| `/` | Overview | ✅ Igual à mockup, com dados falsos |
+| `/` | Overview | ✅ Igual à mockup. Com `overview` e `alerts` na API: resumo, KPIs, zonas e alertas reais; utilização por hora e turnos ainda com dados de exemplo (com aviso). Cada cartão carrega e falha à parte |
 | `/live-map` | Live map | 📝 Draft. Desenho esquemático (sem biblioteca de mapas, ainda por escolher) + lista alternativa (RNF06); filtro de zona (`?zone=`); `?bike=<id>` destaca a bicicleta |
 | `/bikes`, `/bikes/:bikeId` | Bikes | ✅ Lista com pesquisa e filtros no URL; detalhe com estado, histórico e transições permitidas pelo papel (com confirmação) |
 | `/maintenance` | Maintenance | ✅ Fila de tickets Open / Claimed / Resolved com filtro por origem. O técnico faz claim dos tickets abertos e resolve os seus (Repaired / Retired, com notas), com confirmação; os outros papéis só veem o quadro. Falta: atribuir a outro técnico e o detalhe do ticket |

@@ -22,7 +22,7 @@ const titleIdOf = (alertId) => `alert-title-${alertId}`
 // Open alerts with severity filter and quick actions (RF10, RF11, RF12).
 // "Create maintenance ticket" moves the bike to IN_MAINTENANCE at once, so it asks first (RNF05).
 // Actions depend on the user's role (RNF08).
-export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onCreateTicket }) {
+export default function OpenAlertsCard({ alerts, zones, user, notice, onAcknowledge, onCreateTicket }) {
   const [severity, setSeverity] = useState('ALL')
   const [expandedId, setExpandedId] = useState(null)
   const [ticketFor, setTicketFor] = useState(null)
@@ -71,6 +71,7 @@ export default function OpenAlertsCard({ alerts, zones, user, onAcknowledge, onC
     <Card
       title="Open alerts"
       className="open-alerts"
+      notice={notice}
       action={
         <Link to="/maintenance" className="card__link">
           View all

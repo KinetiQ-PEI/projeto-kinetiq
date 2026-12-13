@@ -72,7 +72,8 @@ validar a mensagem e criariam séries a mais.
 **Measurement `bike_telemetry_hourly`** (bucket `telemetry_hourly`, 400 dias), escrita pela task
 `telemetry_hourly_downsample`: por bicicleta e por hora, `speed_kmh_mean`, `battery_level_mean` e
 `distance_km` (diferença do odómetro na hora). Serve o BI e a previsão de procura sem guardar o detalhe
-das posições.
+das posições. Com o simulador, a `distance_km` sai errada na hora em que ele reinicia (ver
+[telemetry-storage.md](telemetry-storage.md#limitações-conhecidas)).
 
 ## 3. PostgreSQL + PostGIS: dados operacionais
 
@@ -207,9 +208,13 @@ Os connectors ficam em `infra/kafka-connect/connectors/`. O que cada um tem de f
 
 | Connector | Lê de | Escreve em | Notas |
 |---|---|---|---|
-| InfluxDB Sink | `telemetry.device.processed` | `bike_telemetry` no bucket `telemetry` | Escreve pela API v1: base de dados `telemetry`, utilizador `kafka-connect` (criado pelo script de setup). `bikeId` vira a tag `bike_id`; os campos de `location` e `metrics` passam a fields com os nomes da tabela da secção 2 |
+| InfluxDB Sink (`influxdb-sink-telemetry`) | `telemetry.device.processed` | `bike_telemetry` no bucket `telemetry` | InfluxDB Sink da Confluent 1.2.12 (licença de avaliação, ver [telemetry-storage.md](telemetry-storage.md#licença-do-influxdb-sink)), pela API v1: base de dados `telemetry`, utilizador `kafka-connect` (criado pelo script de setup). As SMTs `Flatten`, `ReplaceField`, `Cast` e `FieldToTag` (nossa) fazem do `bikeId` a tag `bike_id` e dos campos de `location` e `metrics` os fields da secção 2, sempre com os tipos dessa tabela |
 | JDBC Sink | `fleet.alerts` | tabela `alerts` | Upsert por `alert_id` |
 | JDBC Sink | `fleet.events.status` | tabela `fleet_events` | Insert por `event_id`; o evento inteiro em `payload` |
+
+A tabela `bike_positions` não usa connector: é o Fleet Management que lê o `telemetry.device.processed`
+(precisa de `zone_for_point` e de ignorar mensagens fora de ordem, o que o JDBC Sink não faz).
+Detalhes e como testar: [telemetry-storage.md](telemetry-storage.md).
 
 **Atenção ao JDBC Sink:** só escreve mensagens que tragam schema (Avro, JSON Schema, ou JSON com o
 envelope `{"schema": ..., "payload": ...}`). Os nossos produtores enviam JSON simples, por isso há duas

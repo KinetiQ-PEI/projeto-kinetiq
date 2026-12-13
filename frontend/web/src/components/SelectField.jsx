@@ -1,7 +1,7 @@
 import { useId } from 'react'
 
-// Labelled pill select. options: [{ value, label }]
-export default function SelectField({ label, value, options, onChange, minWidth = 140 }) {
+// Labelled pill select. options: [{ value, label }]. `disabled` while its options are loading.
+export default function SelectField({ label, value, options, onChange, minWidth = 140, disabled = false }) {
   const id = useId()
   return (
     <div className="field">
@@ -14,6 +14,7 @@ export default function SelectField({ label, value, options, onChange, minWidth 
         value={value}
         onChange={(event) => onChange(event.target.value)}
         style={{ minWidth }}
+        disabled={disabled}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
