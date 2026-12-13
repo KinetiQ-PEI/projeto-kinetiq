@@ -31,3 +31,8 @@ frontend/mobile/ios/Flutter/Generated.xcconfig
 frontend/mobile/ios/Flutter/ephemeral/
 frontend/mobile/ios/Flutter/flutter_export_environment.sh
 frontend/mobile/ios/Runner/GeneratedPluginRegistrant.*
+
+# Build do Maven do SMT do Kafka Connect, pela mesma razão (o .gitignore dele só existe no KIQ-67).
+infra/kafka-connect/transforms/target/
+infra/kafka-connect/transforms/*.iml
+infra/kafka-connect/transforms/.idea/
