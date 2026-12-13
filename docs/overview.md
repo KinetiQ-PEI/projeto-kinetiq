@@ -154,10 +154,10 @@ flowchart LR
     GW <--> APP
 
     classDef planned stroke-dasharray: 5 5
-    class WS,ML,BI,CORE,JDBC,GW planned
+    class WS,ML,BI,CORE,JDBC planned
 ```
 
-Enquanto a entrada única não existe, o site e a app falam diretamente com a gestão da frota e com o login.
+O site e a app falam com a entrada única. O login continua a ser feito diretamente na página do serviço de login.
 
 Para cada bloco: a necessidade, a decisão que tomámos por causa dela e só depois a tecnologia.
 
@@ -196,10 +196,10 @@ Para cada bloco: a necessidade, a decisão que tomámos por causa dela e só dep
 - **Análise e previsão** *(previsto)*. Horas de pico, falta de bicicletas por hub, CO₂ evitado e
   anomalias. São módulos à parte que leem o histórico, para não pesarem na gestão da frota. *Tecnologia:
   Python (ML) e um módulo de BI.*
-- **API para os clientes e entrada única** *(previstas)*. O site e a app precisam de dados de vários
-  serviços (estado da frota, relatórios). Uma API junta-os, e um só ponto de entrada trata da segurança e
-  deixa os serviços mudar sem mexer nos clientes. *Tecnologia: Core API e API Gateway, atrás de um reverse
-  proxy.*
+- **Entrada única e API para os clientes** *(a API para os clientes é prevista)*. O site e a app precisam
+  de dados de vários serviços (estado da frota, relatórios). Um só ponto de entrada recusa logo os pedidos
+  sem login válido e deixa os serviços mudar sem mexer nos clientes, e uma API junta os dados de vários
+  serviços. *Tecnologia: API Gateway (Spring Cloud Gateway) e Core API, atrás de um reverse proxy.*
 - **Site de gestão e app.** Quem gere a frota precisa de um ecrã grande, com mapa e tabelas. Quem pedala
   precisa do telemóvel, para ler o QR durante a viagem. *Tecnologia: React (site) e Flutter (app, Android
   e iOS com o mesmo código).*

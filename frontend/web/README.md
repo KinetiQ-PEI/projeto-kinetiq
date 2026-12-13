@@ -41,8 +41,9 @@ página  →  src/services/*Service.js  →  dados falsos (src/data/mock/)
     Tiago Ferreira em vez da operadora Rita Almeida. Com qualquer área na API, o login é feito no Keycloak
     (ver [Login](#login-keycloak)) e o `VITE_DEV_ROLE` é ignorado.
 - Em desenvolvimento, o Vite reencaminha `/api/...` para `API_PROXY_TARGET` (por omissão
-  `http://localhost:8081`, o Fleet Management; mais tarde a API Gateway). O browser fala sempre com a
-  mesma origem, por isso não há problemas de CORS.
+  `http://localhost:8080`, a API Gateway, que tira o `/api` e passa o pedido ao Fleet Management). O browser
+  fala sempre com a mesma origem, por isso não há problemas de CORS. Para chamar o Fleet Management
+  diretamente, sem o gateway: `API_PROXY_TARGET=http://localhost:8081` e `API_PROXY_STRIP_API=true`.
 
 ## Login (Keycloak)
 
@@ -78,8 +79,9 @@ Para mudar de utilizador: menu do utilizador → **Sign out**, e entrar com outr
 
 ### Testar com o backend real
 
-1. Na raiz: `docker compose --profile app up -d --build fleet-management` (arranca também o Postgres, o
-   Kafka e o Keycloak; o Fleet Management fica em `localhost:8081`, o Keycloak em `localhost:8180`).
+1. Na raiz: `docker compose --profile app up -d --build api-gateway` (arranca também o Fleet Management,
+   o Postgres, o Kafka e o Keycloak; a API Gateway fica em `localhost:8080`, o Fleet Management em
+   `localhost:8081` e o Keycloak em `localhost:8180`).
 2. Em `frontend/web/.env`: `VITE_REAL_API=overview,bikes,maintenance,alerts` (ou só algumas áreas), e depois
    `npm run dev`.
 3. Abrir http://localhost:5173 e entrar com um dos utilizadores de teste acima.
