@@ -127,8 +127,7 @@ class BikeLifecycleControllerTest {
     void tokenWithTwoKinetiqRolesReturns403() throws Exception {
         mvc.perform(get("/bikes/{id}/state", BIKE)
                         .with(TestJwt.withRealmRoles("someone", "RIDER", "FLEET_OPERATOR")))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.title").value("Token must carry exactly one KinetiQ role"));
+                .andExpect(status().isForbidden());
     }
 
     // ---------- Critérios de aceitação da KIQ-70 ----------

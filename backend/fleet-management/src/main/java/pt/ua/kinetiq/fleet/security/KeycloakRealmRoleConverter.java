@@ -28,12 +28,15 @@ public class KeycloakRealmRoleConverter implements Converter<Jwt, Collection<Gra
         if (realmAccess == null || !(realmAccess.get("roles") instanceof Collection<?> roles)) {
             return List.of();
         }
-        return roles.stream()
+        List<GrantedAuthority> authorities = roles.stream()
                 .map(String::valueOf)
                 .filter(KeycloakRealmRoleConverter::isActorRole)
                 .distinct()
                 .map(role -> (GrantedAuthority) new SimpleGrantedAuthority(ROLE_PREFIX + role))
                 .toList();
+        // Um token com vários papéis não pode passar nas rotas que usam hasAnyRole,
+        // mesmo quando um desses papéis é de staff.
+        return authorities.size() == 1 ? authorities : List.of();
     }
 
     private static boolean isActorRole(String name) {

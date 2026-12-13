@@ -110,4 +110,13 @@ class BikeOverviewControllerTest {
 
         verify(repository, never()).findAll(any(), any());
     }
+
+    @Test
+    void tokenWithRiderAndOperatorRolesCannotListTheFleet() throws Exception {
+        mvc.perform(get("/bikes")
+                        .with(TestJwt.withRealmRoles("rider-17", "RIDER", "FLEET_OPERATOR")))
+                .andExpect(status().isForbidden());
+
+        verify(repository, never()).findAll(any(), any());
+    }
 }
