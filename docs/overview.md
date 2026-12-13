@@ -68,7 +68,7 @@ marcados *(previsto)* ainda não estão feitos.
    manutenção, e o mapa com cada uma no seu hub *(previsto: hoje o mapa é um desenho provisório)*. Há
    poucas no hub da estação, onde chega o comboio da manhã.
 2. **9h00. A Ana, funcionária, precisa de ir à biblioteca.** No hub da estação, abre a app, lê o código QR
-   de uma bicicleta e a viagem começa. A bicicleta passa a "em uso" e mais ninguém a pode levar.
+   de uma bicicleta e a viagem começa *(previsto: a app ainda não está ligada ao sistema)*. A bicicleta passa a "em uso" e mais ninguém a pode levar.
 3. **Durante a viagem**, a Rita vê a bicicleta a andar no mapa *(previsto: hoje só atualiza ao recarregar
    a página)*. A app da Ana mostra a velocidade, a bateria
    e a autonomia que resta *(previsto: hoje mostra valores de exemplo)*.
@@ -76,7 +76,8 @@ marcados *(previsto)* ainda não estão feitos.
    gera um alerta e a Rita vê-o no site *(previsto)*.
 5. **9h15. A Ana sente o travão a falhar.** Na app, termina a viagem com "Reportar avaria" e escreve o que
    se passa. A bicicleta sai logo de circulação e ninguém a consegue levar até ser vista. A Rita vê-a no
-   mapa, marcada como avariada, no sítio onde ficou.
+   mapa, marcada como avariada, no sítio onde ficou *(previsto na app: hoje a avaria só pode ser reportada
+   diretamente na API)*.
 6. **11h00. A bicicleta é reparada** e volta a ficar disponível, e a avaria fica no histórico da bicicleta.
    *Quem faz este passo, e com que detalhe, está em discussão: ver a questão sobre a manutenção.*
 7. **Ao longo do dia**, as bicicletas que ficam com pouca bateria ou deixam de dar sinal geram alertas
@@ -221,8 +222,8 @@ Não definem o problema, mas limitam a solução:
 - **Hardware.** Temos um conjunto de placas da HeartBox. As placas não dizem a que caixa pertencem, por
   isso duas caixas ao mesmo tempo misturam os dados. Na universidade, a rede eduroam não deixa as placas
   falar com o portátil, e temos de usar um hotspot.
-- **Licença.** O connector que grava o histórico tem uma licença de avaliação, que não é open source. A
-  equipa decidiu mantê-lo por agora.
+- **Licença.** O connector que grava o histórico tem uma licença de avaliação, que não é open source.
+  Proposta da equipa: mantê-lo por agora, com o Telegraf (open source) como alternativa.
 
 ## 6. Questões em aberto
 
@@ -243,7 +244,7 @@ particulares.
 - **C. Sem app: o QR abre uma página web.** Ganha-se: nada para instalar. Perde-se: os dados ao vivo e o
   reporte de avarias ficam piores, e deita-se fora trabalho já feito.
 
-**Sugestão da equipa:** A para a MS4. B se a família passar a ser um caso a suportar. *Por decidir convosco.*
+**Sugestão da equipa:** A para a MS4. B se a família passar a ser um caso a suportar. *Por decidir com o orientador.*
 
 ### 2. Testes de stress e escalabilidade: em que escala?
 
@@ -258,7 +259,7 @@ particulares.
   Perde-se: o resultado depende da máquina onde corre.
 
 **Sugestão da equipa:** A como objetivo e C para saber a margem. A família (5 bicicletas) é o caso mais
-pequeno e já funciona hoje. *Por decidir convosco.*
+pequeno e já funciona hoje. *Por decidir com o orientador.*
 
 ### 3. Demonstração da MS4: qual é o cenário?
 
@@ -273,7 +274,7 @@ calendário da equipa, a MS4 inclui o módulo de CO₂ e a análise de utilizaç
   qualidade técnica. Perde-se: diz pouco sobre o problema da frota.
 
 **Sugestão da equipa:** A, terminando com as estatísticas e o CO₂ do dia (passos 8 e 9), e com um
-momento de C (desligar um serviço e ver a frota a recuperar). *Por decidir convosco.*
+momento de C (desligar um serviço e ver a frota a recuperar). *Por decidir com o orientador.*
 
 ### 4. Porquê guardar a última posição no PostgreSQL, se o InfluxDB aceita consultas?
 
@@ -288,7 +289,7 @@ cada bicicleta (proibida, hub, área do campus) e de a juntar ao estado e às av
 - **C. Cache no site, com as atualizações ao vivo.** Ganha-se: menos pedidos ao servidor. Perde-se:
   continua a precisar de A ou B para quando o site abre.
 
-**Sugestão da equipa:** A agora, e C quando as atualizações ao vivo existirem. *Por decidir convosco.*
+**Sugestão da equipa:** A agora, e C quando as atualizações ao vivo existirem. *Por decidir com o orientador.*
 
 ### 5. Alertas: que alertas? Da frota ou de uma família?
 
@@ -304,7 +305,7 @@ anomalia do ML), e o site já mostra alertas. Mas ainda nada os gera.
   histórico para treinar, e não estaria pronto para a MS4.
 
 **Sugestão da equipa:** A para a MS4, com regras simples e configuráveis. O ML vem depois. *Por decidir
-convosco.*
+com o orientador.*
 
 ### 6. Manutenção: faz sentido gerir as reparações?
 
@@ -320,7 +321,7 @@ e resolve-o, e a bicicleta fica reparada ou é retirada da frota.
 - **C. Só marcar como "avariada", sem histórico.** Ganha-se: o mínimo possível. Perde-se: deixa de se
   saber que bicicletas avariam muitas vezes.
 
-**Sugestão da equipa:** B. *Por decidir convosco.*
+**Sugestão da equipa:** B. *Por decidir com o orientador.*
 
 ### 7. Estatísticas da frota: quais?
 
@@ -340,7 +341,7 @@ e os km feitos.
   Perde-se: precisa de semanas de histórico, e não estaria pronto para a MS4.
 
 **Sugestão da equipa:** A e B na MS4, como está no calendário da equipa, e C depois. *Por decidir
-convosco.*
+com o orientador.*
 
 ### 8. HeartBox: o que fazer com as medidas?
 
@@ -356,4 +357,4 @@ nem dizem a que bicicleta pertencem.
 - **C. B + batimento cardíaco e esforço na app do rider.** Ganha-se: aproveita o projeto de PECI. Perde-se:
   dados de saúde, com consentimento explícito, e não resolve o problema da frota.
 
-**Sugestão da equipa:** A, e B se houver tempo. C fica fora do âmbito. *Por decidir convosco.*
+**Sugestão da equipa:** A, e B se houver tempo. C fica fora do âmbito. *Por decidir com o orientador.*
