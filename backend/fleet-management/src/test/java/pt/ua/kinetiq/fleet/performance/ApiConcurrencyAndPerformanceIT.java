@@ -51,7 +51,9 @@ import static org.mockito.Mockito.when;
  *
  * <p>Desempenho (RNF 3 da MS2): pelo menos 95% dos pedidos de leitura síncronos (estado da bicicleta,
  * KPIs) respondem em menos de 200 ms com carga nominal. Aqui: frota de 205 bicicletas, 5 000 viagens
- * na última semana e 10 clientes em paralelo. O relatório fica em target/kiq52-performance.md.
+ * na última semana e 10 clientes em paralelo. O limite é configurável por -Dperf.p95.max.ms
+ * ou PERF_P95_MAX_MS (a propriedade prevalece); 0 mede sem impor o limite no CI.
+ * O relatório fica em target/kiq52-performance.md em ambos os modos.
  *
  * <p>Os tokens são simulados: o JwtDecoder é substituído e lê "PAPEL.id" do próprio token. O resto da
  * cadeia de segurança (papéis, regras por caminho) é a real.
@@ -66,7 +68,7 @@ class ApiConcurrencyAndPerformanceIT {
             DockerImageName.parse("postgis/postgis:17-3.5").asCompatibleSubstituteFor("postgres"));
 
     private static final String BIKE = "MB-2026-001";
-    private static final long P95_LIMIT_MS = 200;
+    private static final long DEFAULT_P95_LIMIT_MS = 200;
 
     @MockitoBean
     private BikeStateEventPublisher kafkaPublisher;
@@ -182,6 +184,7 @@ class ApiConcurrencyAndPerformanceIT {
 
     @Test
     void readRequestsMeetTheLatencyTargetUnderNominalLoad() throws Exception {
+        long p95LimitMs = p95LimitMs();
         seedFleet(200, 5_000);
         String token = "FLEET_OPERATOR.op-1";
         List<String> endpoints = List.of(
@@ -218,12 +221,14 @@ class ApiConcurrencyAndPerformanceIT {
         double seconds = (System.nanoTime() - started) / 1e9;
 
         List<Long> all = latencies.values().stream().flatMap(List::stream).sorted().toList();
-        writeReport(latencies, all, clients, clients * requestsPerClient / seconds);
+        writeReport(latencies, all, clients, clients * requestsPerClient / seconds, p95LimitMs);
 
         assertThat(all).hasSize(clients * requestsPerClient);
-        assertThat(percentile(all, 95)).as("p95 of all read requests (ms)").isLessThan(P95_LIMIT_MS);
-        latencies.forEach((endpoint, values) -> assertThat(percentile(sorted(values), 95))
-                .as("p95 of %s (ms)", endpoint).isLessThan(P95_LIMIT_MS));
+        if (p95LimitMs > 0) {
+            assertThat(percentile(all, 95)).as("p95 of all read requests (ms)").isLessThan(p95LimitMs);
+            latencies.forEach((endpoint, values) -> assertThat(percentile(sorted(values), 95))
+                    .as("p95 of %s (ms)", endpoint).isLessThan(p95LimitMs));
+        }
     }
 
     // ---------- Dados ----------
@@ -322,19 +327,34 @@ class ApiConcurrencyAndPerformanceIT {
         return sortedValues.get(Math.max(0, index));
     }
 
-    private static void writeReport(Map<String, List<Long>> latencies, List<Long> all, int clients, double rps)
+    private static long p95LimitMs() {
+        String configured = System.getProperty("perf.p95.max.ms");
+        if (configured == null) {
+            configured = System.getenv("PERF_P95_MAX_MS");
+        }
+        long limit = configured == null ? DEFAULT_P95_LIMIT_MS : Long.parseLong(configured);
+        if (limit < 0) {
+            throw new IllegalArgumentException("perf.p95.max.ms / PERF_P95_MAX_MS must be >= 0");
+        }
+        return limit;
+    }
+
+    private static void writeReport(Map<String, List<Long>> latencies, List<Long> all, int clients, double rps,
+                                    long p95LimitMs)
             throws IOException {
         Map<String, List<Long>> ordered = new LinkedHashMap<>();
         latencies.keySet().stream().sorted().forEach(k -> ordered.put(k, sorted(latencies.get(k))));
         StringBuilder md = new StringBuilder()
                 .append("# KIQ-52 · Desempenho da API de leitura\n\n")
                 .append(String.format("%d clientes em paralelo, %d pedidos, %.0f pedidos/s. Objetivo (RNF 3): p95 < %d ms.%n%n",
-                        clients, all.size(), rps, P95_LIMIT_MS))
-                .append("| Endpoint | Pedidos | p50 (ms) | p95 (ms) | máx (ms) |\n|---|---|---|---|---|\n");
-        ordered.forEach((endpoint, v) -> md.append(String.format("| `GET %s` | %d | %d | %d | %d |%n",
-                endpoint, v.size(), percentile(v, 50), percentile(v, 95), v.get(v.size() - 1))));
-        md.append(String.format("| **Todos** | %d | %d | %d | %d |%n",
-                all.size(), percentile(all, 50), percentile(all, 95), all.get(all.size() - 1)));
+                        clients, all.size(), rps, DEFAULT_P95_LIMIT_MS))
+                .append(p95LimitMs == 0 ? "Limite aplicado nesta execução: informativo (sem assert de latência).\n\n"
+                        : String.format("Limite aplicado nesta execução: p95 < %d ms.\n\n", p95LimitMs))
+                .append("| Endpoint | Pedidos | p50 (ms) | p95 (ms) | p99 (ms) | máx (ms) |\n|---|---|---|---|---|---|\n");
+        ordered.forEach((endpoint, v) -> md.append(String.format("| `GET %s` | %d | %d | %d | %d | %d |%n",
+                endpoint, v.size(), percentile(v, 50), percentile(v, 95), percentile(v, 99), v.get(v.size() - 1))));
+        md.append(String.format("| **Todos** | %d | %d | %d | %d | %d |%n",
+                all.size(), percentile(all, 50), percentile(all, 95), percentile(all, 99), all.get(all.size() - 1)));
         Path out = Path.of("target", "kiq52-performance.md");
         Files.createDirectories(out.getParent());
         Files.writeString(out, md);

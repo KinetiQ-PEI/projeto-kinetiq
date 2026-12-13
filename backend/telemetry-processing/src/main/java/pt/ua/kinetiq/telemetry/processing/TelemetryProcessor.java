@@ -1,5 +1,6 @@
 package pt.ua.kinetiq.telemetry.processing;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,15 +33,18 @@ public class TelemetryProcessor {
     private final KafkaTemplate<String, byte[]> kafkaTemplate;
     private final String processedTopic;
     private final String bikeKeyPrefix;
+    private final MeterRegistry metrics;
 
     public TelemetryProcessor(TelemetryValidator validator,
                               KafkaTemplate<String, byte[]> kafkaTemplate,
                               @Value("${kinetiq.topics.telemetry-processed}") String processedTopic,
-                              @Value("${kinetiq.telemetry.bike-key-prefix}") String bikeKeyPrefix) {
+                              @Value("${kinetiq.telemetry.bike-key-prefix}") String bikeKeyPrefix,
+                              MeterRegistry metrics) {
         this.validator = validator;
         this.kafkaTemplate = kafkaTemplate;
         this.processedTopic = processedTopic;
         this.bikeKeyPrefix = bikeKeyPrefix;
+        this.metrics = metrics;
     }
 
     @KafkaListener(id = "telemetry-processing", topics = "${kinetiq.topics.telemetry-raw}")
@@ -51,11 +55,15 @@ public class TelemetryProcessor {
             return;
         }
 
+        metrics.counter("kinetiq.telemetry.received").increment();
+
         switch (validator.validate(key, record.value())) {
-            case Valid valid ->
+            case Valid valid -> {
                     // Espera pela confirmação do Kafka: o offset do raw só avança depois de a mensagem estar
                     // gravada no processed (at-least-once). Se falhar, o error handler tenta outra vez.
                     kafkaTemplate.send(processedTopic, valid.bikeId(), record.value()).get();
+                    metrics.counter("kinetiq.telemetry.processed").increment();
+            }
             case Rejected rejected -> {
                 log.warn("Rejected message from {} ({}): {}", key, rejected.reason(), rejected.detail());
                 throw new TelemetryRejectedException(rejected.reason(), rejected.detail());

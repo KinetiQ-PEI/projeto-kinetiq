@@ -1,5 +1,6 @@
 package pt.ua.kinetiq.telemetry.processing;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.header.Headers;
@@ -44,18 +45,28 @@ public class TelemetryKafkaConfig {
     /** O Spring Boot liga este error handler ao listener automaticamente. */
     @Bean
     DefaultErrorHandler errorHandler(KafkaTemplate<String, byte[]> kafkaTemplate,
-                                     @Value("${kinetiq.topics.telemetry-dlq}") String dlqTopic) {
+                                     @Value("${kinetiq.topics.telemetry-dlq}") String dlqTopic,
+                                     MeterRegistry metrics) {
         // Mesma partição de onde veio (a DLQ tem as mesmas partições do raw); a chave e o payload ficam iguais.
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(kafkaTemplate,
                 (record, exception) -> new TopicPartition(dlqTopic, record.partition()));
         recoverer.setHeadersFunction((record, exception) -> rejectionHeaders(exception));
         // Uma rejeição não é um bug: o stack trace só enchia a DLQ
         recoverer.excludeHeader(HeadersToAdd.EX_STACKTRACE);
+        recoverer.setFailIfSendResultIsError(true);
 
         ExponentialBackOff backOff = new ExponentialBackOff(RETRY_INITIAL_INTERVAL_MS, 2);
         backOff.setMaxInterval(RETRY_MAX_INTERVAL_MS);
 
-        DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, backOff);
+        DefaultErrorHandler errorHandler = new DefaultErrorHandler((record, exception) -> {
+            recoverer.accept(record, exception);
+            for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+                if (cause instanceof TelemetryRejectedException rejected) {
+                    metrics.counter("kinetiq.telemetry.dlq", "reason", rejected.reason().name()).increment();
+                    break;
+                }
+            }
+        }, backOff);
         errorHandler.addNotRetryableExceptions(TelemetryRejectedException.class);
         return errorHandler;
     }
