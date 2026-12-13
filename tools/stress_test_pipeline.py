@@ -170,7 +170,7 @@ class ProcessedCollector(threading.Thread):
         from confluent_kafka import Consumer, TopicPartition
 
         self._key_prefix = key_prefix.encode()
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
         self._lock = threading.Lock()
         self.seen = {}
         self.duplicates = 0
@@ -196,7 +196,7 @@ class ProcessedCollector(threading.Thread):
 
     def run(self):
         try:
-            while not self._stop.is_set():
+            while not self._stop_event.is_set():
                 for msg in self._consumer.consume(num_messages=1000, timeout=0.2):
                     if msg.error():
                         raise RuntimeError(f"Erro ao ler Kafka: {msg.error()}")
@@ -223,7 +223,7 @@ class ProcessedCollector(threading.Thread):
             return sum(1 for event_id in event_ids if event_id in self.seen)
 
     def stop(self):
-        self._stop.set()
+        self._stop_event.set()
         self.join(timeout=5)
 
 
