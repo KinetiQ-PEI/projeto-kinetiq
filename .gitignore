@@ -12,3 +12,22 @@ PECI-g7-Mobile-Heart-Box-main/
 # Certificados TLS do Mosquitto, gerados pelo serviço mosquitto-certs no 1.º arranque
 infra/mosquitto/certs/*
 !infra/mosquitto/certs/.gitkeep
+
+# Ficheiros gerados pelo Flutter na app mobile. Repetidos aqui para continuarem
+# ignorados em branches sem frontend/mobile/.gitignore (ex.: depois de mudar de branch).
+frontend/mobile/build/
+frontend/mobile/.dart_tool/
+frontend/mobile/.flutter-plugins-dependencies
+frontend/mobile/.idea/
+frontend/mobile/**/*.iml
+frontend/mobile/android/**/.gradle/
+frontend/mobile/android/**/build/
+frontend/mobile/android/app/src/main/java/
+frontend/mobile/android/gradle/wrapper/gradle-wrapper.jar
+frontend/mobile/android/gradlew
+frontend/mobile/android/gradlew.bat
+frontend/mobile/android/local.properties
+frontend/mobile/ios/Flutter/Generated.xcconfig
+frontend/mobile/ios/Flutter/ephemeral/
+frontend/mobile/ios/Flutter/flutter_export_environment.sh
+frontend/mobile/ios/Runner/GeneratedPluginRegistrant.*
