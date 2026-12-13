@@ -5,45 +5,81 @@ groups:
         expr: up{job=~"fleet-management|telemetry-processing|pipeline"} == 0
         for: 1m
         labels: {severity: critical}
+        annotations:
+          summary: "Prometheus cannot scrape a KinetiQ target"
+          description: "The target has been unreachable for 1 minute; check the service and its metrics endpoint."
       - alert: KinetiqServiceUnhealthy
         expr: kinetiq_service_healthy == 0 or kinetiq_mqtt_broker_up == 0
         for: 1m
         labels: {severity: critical}
+        annotations:
+          summary: "A KinetiQ service or MQTT broker is unhealthy"
+          description: "A readiness probe or the MQTT connection has failed for 1 minute."
       - alert: KinetiqApi5xxRateHigh
         expr: sum(rate(http_server_requests_seconds_count{job="fleet-management",uri=~"/bikes.*|/fleet.*|/zones.*|/alerts.*|/maintenance-tickets.*",status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{job="fleet-management",uri=~"/bikes.*|/fleet.*|/zones.*|/alerts.*|/maintenance-tickets.*"}[5m])), 0.001) > 0.005
         for: 5m
         labels: {severity: warning}
+        annotations:
+          summary: "Fleet API 5xx rate exceeds 0.5%"
+          description: "More than 0.5% of fleet API requests returned 5xx over a 5-minute window."
       - alert: KinetiqApiP95High
         expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="fleet-management",uri=~"/bikes.*|/fleet.*|/zones.*|/alerts.*|/maintenance-tickets.*"}[5m]))) > 0.35
         for: 5m
         labels: {severity: warning}
+        annotations:
+          summary: "Fleet API p95 latency exceeds 350 ms"
+          description: "The fleet API p95 has exceeded 350 ms for 5 minutes."
       - alert: KinetiqApiP99High
         expr: histogram_quantile(0.99, sum by (le) (rate(http_server_requests_seconds_bucket{job="fleet-management",uri=~"/bikes.*|/fleet.*|/zones.*|/alerts.*|/maintenance-tickets.*"}[5m]))) > 0.5
         for: 5m
         labels: {severity: warning}
+        annotations:
+          summary: "Fleet API p99 latency exceeds 500 ms"
+          description: "The fleet API p99 has exceeded 500 ms for 5 minutes."
       - alert: KinetiqConnectTaskFailed
         expr: kinetiq_connect_task_running == 0 or kinetiq_connect_connector_running == 0 or kinetiq_connect_tasks_total == 0 or kinetiq_connect_connectors_total == 0
         for: 1m
         labels: {severity: critical}
+        annotations:
+          summary: "Kafka Connect connector or task is not running"
+          description: "A connector or task is stopped, or no connectors or tasks were found for 1 minute."
       - alert: KinetiqKafkaLagHigh
         expr: kinetiq_kafka_consumer_lag > 500
         for: 5m
         labels: {severity: warning}
+        annotations:
+          summary: "Kafka consumer lag exceeds 500 messages"
+          description: "A monitored consumer group has lagged by more than 500 messages for 5 minutes."
       - alert: KinetiqKafkaOffsetsUnknown
         expr: kinetiq_kafka_consumer_offsets_known == 0
         for: 5m
         labels: {severity: warning}
+        annotations:
+          summary: "Kafka consumer offsets are unavailable"
+          description: "The exporter could not find committed offsets for a monitored group for 5 minutes."
       - alert: KinetiqDlqRateHigh
         expr: sum(rate(kinetiq_telemetry_dlq_total[5m])) / clamp_min(sum(rate(kinetiq_telemetry_processed_total[5m])) + sum(rate(kinetiq_telemetry_dlq_total[5m])), 0.001) > 0.02
         for: 5m
         labels: {severity: warning}
+        annotations:
+          summary: "Telemetry DLQ rate exceeds 2%"
+          description: "More than 2% of processed telemetry was rejected over a 5-minute window."
       - alert: KinetiqFleetEventPublishFailed
         expr: increase(kinetiq_fleet_event_publish_failures_total[5m]) > 0
         labels: {severity: critical}
+        annotations:
+          summary: "Fleet state event publication failed"
+          description: "A post-commit Kafka publication failed; inspect the event log and consider an outbox if failures recur."
       - alert: KinetiqFleetInvariantViolation
         expr: kinetiq_fleet_invariant_violations != 0
         for: 1m
         labels: {severity: critical}
+        annotations:
+          summary: "Fleet state invariant check failed"
+          description: "The invariant view reports violations or the database check failed for 1 minute."
       - alert: KinetiqFleetPositionDiscarded
-        expr: sum(increase(kinetiq_fleet_position_discarded_total[5m])) > 0
+        expr: sum(increase(kinetiq_fleet_position_discarded_total{reason!="unknown_bike"}[5m])) > 0
         labels: {severity: critical}
+        annotations:
+          summary: "A fleet position was discarded unexpectedly"
+          description: "A position was discarded for invalid payload or data integrity; unknown bikes are excluded."

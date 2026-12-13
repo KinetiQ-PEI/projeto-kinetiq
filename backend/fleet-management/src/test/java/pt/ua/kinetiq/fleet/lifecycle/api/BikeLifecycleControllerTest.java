@@ -41,12 +41,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({SecurityConfig.class, BikeLifecycleControllerTest.HealthProbe.class})
 class BikeLifecycleControllerTest {
 
-    // @WebMvcTest não carrega o Actuator; esta rota verifica a regra de segurança do mesmo caminho.
+    // @WebMvcTest não carrega o Actuator; estas rotas verificam as regras de segurança dos mesmos caminhos.
     @RestController
     static class HealthProbe {
         @GetMapping("/actuator/health")
         Map<String, String> health() {
             return Map.of("status", "UP");
+        }
+
+        @GetMapping("/actuator/prometheus")
+        String prometheus() {
+            return "kinetiq_test 1";
         }
     }
 
@@ -88,6 +93,12 @@ class BikeLifecycleControllerTest {
     @Test
     void healthRouteDoesNotRequireToken() throws Exception {
         mvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void prometheusRouteDoesNotRequireToken() throws Exception {
+        mvc.perform(get("/actuator/prometheus"))
                 .andExpect(status().isOk());
     }
 

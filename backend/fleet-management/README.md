@@ -240,10 +240,11 @@ Os testes cobrem:
   aceitar o mesmo ticket: só um ganha, os outros recebem 409 (nunca 500) e os dados ficam consistentes.
   Viagens em 5 bicicletas em paralelo não se bloqueiam. Desempenho (RNF 3): 10 clientes em paralelo,
   205 bicicletas e 5 000 viagens; o p95 de cada endpoint de leitura tem de ficar abaixo de 200 ms.
-  O relatório (p50/p95/máx por endpoint) fica em `target/kiq52-performance.md`.
+  O relatório (p50/p95/p99/máx por endpoint) fica em `target/kiq52-performance.md`.
   O limite é 200 ms por omissão; `mvn verify -Dperf.p95.max.ms=200` permite defini-lo explicitamente.
-  Em CI, `mvn verify -Dperf.p95.max.ms=0` mantém as medições e o relatório, mas não falha por latência
-  enquanto se recolhe a baseline do runner. Também se pode usar `PERF_P95_MAX_MS`; a propriedade tem prioridade.
+  Em CI, `mvn verify -Dperf.p95.max.ms=500` usa um limite provisório de 500 ms enquanto se recolhe a
+  baseline do runner. O valor `0` ativa o modo informativo (sem falha por latência). Também se pode usar
+  `PERF_P95_MAX_MS`; a propriedade tem prioridade.
 - **Máquina de estados:** as 100 combinações possíveis (4 estados × 5 eventos × 5 papéis), comparadas com
   uma especificação escrita à parte. Também confirmam que `RETIRED` é final e que todos os estados são alcançáveis.
 - **Serviço:** uma transição válida grava o estado, o histórico e o evento. Uma inválida ou sem permissão não altera nada.
