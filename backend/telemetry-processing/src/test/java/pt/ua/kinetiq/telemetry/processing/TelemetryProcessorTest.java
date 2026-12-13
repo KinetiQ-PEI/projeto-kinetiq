@@ -1,6 +1,7 @@
 package pt.ua.kinetiq.telemetry.processing;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,11 +37,12 @@ class TelemetryProcessorTest {
     @SuppressWarnings("unchecked")
     private final KafkaTemplate<String, byte[]> kafkaTemplate = mock(KafkaTemplate.class);
     private TelemetryProcessor processor;
+    private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
 
     @BeforeEach
     void setUp() {
         TelemetryValidator validator = new TelemetryValidator(new ObjectMapper(), PREFIX);
-        processor = new TelemetryProcessor(validator, kafkaTemplate, PROCESSED, PREFIX);
+        processor = new TelemetryProcessor(validator, kafkaTemplate, PROCESSED, PREFIX, metrics);
         when(kafkaTemplate.send(anyString(), anyString(), any(byte[].class)))
                 .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
     }
@@ -56,6 +58,7 @@ class TelemetryProcessorTest {
         processor.process(record);
 
         verify(kafkaTemplate).send(PROCESSED, "MB-2026-001", record.value());
+        assertThat(metrics.counter("kinetiq.telemetry.processed").count()).isEqualTo(1);
     }
 
     @Test

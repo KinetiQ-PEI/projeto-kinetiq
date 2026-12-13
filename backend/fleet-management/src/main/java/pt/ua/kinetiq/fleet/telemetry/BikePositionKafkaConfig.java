@@ -1,5 +1,8 @@
 package pt.ua.kinetiq.fleet.telemetry;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.kafka.ConcurrentKafkaListenerContainerFactoryConfigurer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,15 +19,17 @@ import org.springframework.util.backoff.ExponentialBackOff;
 @Configuration
 public class BikePositionKafkaConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(BikePositionKafkaConfig.class);
     static final String CONTAINER_FACTORY = "bikePositionsContainerFactory";
 
     @Bean(CONTAINER_FACTORY)
     ConcurrentKafkaListenerContainerFactory<Object, Object> bikePositionsContainerFactory(
             ConcurrentKafkaListenerContainerFactoryConfigurer configurer,
-            ConsumerFactory<Object, Object> consumerFactory) {
+            ConsumerFactory<Object, Object> consumerFactory,
+            MeterRegistry metrics) {
         ConcurrentKafkaListenerContainerFactory<Object, Object> factory = new ConcurrentKafkaListenerContainerFactory<>();
         configurer.configure(factory, consumerFactory);
-        factory.setCommonErrorHandler(bikePositionsErrorHandler());
+        factory.setCommonErrorHandler(bikePositionsErrorHandler(metrics));
         return factory;
     }
 
@@ -36,10 +41,14 @@ public class BikePositionKafkaConfig {
      * mensagem é saltada e fica no log. Não deve acontecer, porque o telemetry-processing valida os
      * mesmos limites.
      */
-    static DefaultErrorHandler bikePositionsErrorHandler() {
+    static DefaultErrorHandler bikePositionsErrorHandler(MeterRegistry metrics) {
         ExponentialBackOff backOff = new ExponentialBackOff(1_000, 2);
         backOff.setMaxInterval(30_000);
-        DefaultErrorHandler handler = new DefaultErrorHandler(backOff);
+        DefaultErrorHandler handler = new DefaultErrorHandler((record, error) -> {
+            metrics.counter("kinetiq.fleet.position.discarded", "reason", "data_integrity").increment();
+            log.error("Discarding position record after Kafka listener failure: topic={} partition={} offset={}",
+                    record.topic(), record.partition(), record.offset(), error);
+        }, backOff);
         handler.addNotRetryableExceptions(DataIntegrityViolationException.class);
         return handler;
     }

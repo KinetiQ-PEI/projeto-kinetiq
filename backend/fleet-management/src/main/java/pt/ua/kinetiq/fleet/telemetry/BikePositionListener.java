@@ -3,6 +3,7 @@ package pt.ua.kinetiq.fleet.telemetry;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -29,12 +30,15 @@ public class BikePositionListener {
 
     private final ObjectMapper objectMapper;
     private final BikePositionRepository positions;
+    private final MeterRegistry metrics;
     // Bicicletas não registadas já avisadas: um aviso por bicicleta, não um a cada mensagem
     private final Set<String> warnedUnknownBikes = ConcurrentHashMap.newKeySet();
 
-    public BikePositionListener(ObjectMapper objectMapper, BikePositionRepository positions) {
+    public BikePositionListener(ObjectMapper objectMapper, BikePositionRepository positions,
+                                MeterRegistry metrics) {
         this.objectMapper = objectMapper;
         this.positions = positions;
+        this.metrics = metrics;
     }
 
     @KafkaListener(id = "bike-positions", groupId = "fleet-management-bike-positions",
@@ -45,14 +49,19 @@ public class BikePositionListener {
         if (position.isEmpty()) {
             // O telemetry-processing já valida tudo: isto só acontece se alguém escrever no tópico à mão
             log.warn("Ignoring telemetry message without the fields bike_positions needs: {}", message);
+            metrics.counter("kinetiq.fleet.position.discarded", "reason", "invalid_payload").increment();
             return;
         }
         BikePosition p = position.get();
         switch (positions.save(p)) {
             case SAVED -> { }
-            case STALE -> log.debug("Ignoring telemetry of {} at {}: a newer one is already saved",
-                    p.bikeId(), p.recordedAt());
+            case STALE -> {
+                metrics.counter("kinetiq.fleet.position.stale").increment();
+                log.debug("Ignoring telemetry of {} at {}: a newer one is already saved",
+                        p.bikeId(), p.recordedAt());
+            }
             case UNKNOWN_BIKE -> {
+                metrics.counter("kinetiq.fleet.position.discarded", "reason", "unknown_bike").increment();
                 if (warnedUnknownBikes.add(p.bikeId())) {
                     log.warn("Ignoring telemetry of {}: bike is not registered (POST /bikes). "
                             + "Further messages of this bike are ignored without a warning.", p.bikeId());

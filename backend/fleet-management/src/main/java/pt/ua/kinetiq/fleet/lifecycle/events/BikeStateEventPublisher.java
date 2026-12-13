@@ -1,5 +1,6 @@
 package pt.ua.kinetiq.fleet.lifecycle.events;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,20 +23,31 @@ public class BikeStateEventPublisher {
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final String topic;
+    private final MeterRegistry metrics;
 
     public BikeStateEventPublisher(KafkaTemplate<String, Object> kafkaTemplate,
-                                   @Value("${kinetiq.topics.fleet-status}") String topic) {
+                                   @Value("${kinetiq.topics.fleet-status}") String topic,
+                                   MeterRegistry metrics) {
         this.kafkaTemplate = kafkaTemplate;
         this.topic = topic;
+        this.metrics = metrics;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onStateChanged(BikeStateChangedEvent event) {
         // Chave = bikeId: as mudanças da mesma bicicleta vão para a mesma partição e chegam por ordem.
-        kafkaTemplate.send(topic, event.bikeId(), event).whenComplete((result, error) -> {
-            if (error != null) {
-                log.error("Could not publish state change {} for bike {}", event.eventId(), event.bikeId(), error);
-            }
-        });
+        try {
+            kafkaTemplate.send(topic, event.bikeId(), event).whenComplete((result, error) -> {
+                if (error != null) {
+                    metrics.counter("kinetiq.fleet.event.publish.failures").increment();
+                    log.error("Could not publish state change {} for bike {}", event.eventId(), event.bikeId(), error);
+                } else {
+                    metrics.counter("kinetiq.fleet.event.published").increment();
+                }
+            });
+        } catch (RuntimeException error) {
+            metrics.counter("kinetiq.fleet.event.publish.failures").increment();
+            log.error("Could not publish state change {} for bike {}", event.eventId(), event.bikeId(), error);
+        }
     }
 }

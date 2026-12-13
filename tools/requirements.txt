@@ -1,0 +1,5 @@
+# Dependências diretas das ferramentas Python; manter sincronizadas com os metadados de uv nos scripts.
+bleak==2.1.1
+confluent-kafka==2.16.2
+jsonschema==4.26.0
+paho-mqtt==2.1.0
