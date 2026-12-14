@@ -107,6 +107,16 @@ Cada cartão do Overview carrega e falha à parte: se um pedido falha, só esse 
 HTTP) e um botão "Retry", e o resto da página continua a funcionar. Se uma atualização automática (de 30 em
 30 s) falhar, o cartão mantém os últimos dados e avisa que não os conseguiu atualizar.
 
+**Live map na API** (`bikes` para as posições, `overview` para as zonas):
+
+- Uma posição com mais de 60 s (`positionAt`) aparece com o marcador só com contorno e "Last seen N min ago" na
+  lista e no cartão "Located bike". Sem posição, a bicicleta não é desenhada, mas aparece na lista com "No position".
+- As bicicletas `RETIRED` não aparecem no mapa nem na lista desta página (continuam na página Bikes).
+- Se `GET /zones` falhar, o mapa desenha só as bicicletas e o filtro de zona mostra o erro com "Retry".
+- As zonas são desenhadas com o retângulo (`bounds`), não com o polígono da tabela `zones`.
+- Nos dados falsos, as bicicletas em uso mexem-se um pouco a cada pedido, a `MB-2026-061` tem uma posição antiga e
+  a `MB-2026-110` não tem posição.
+
 ### Endpoints que o frontend espera (a confirmar com o backend)
 
 | Página | Endpoint | Dados | Origem no backend |
@@ -123,7 +133,7 @@ HTTP) e um botão "Retry", e o resto da página continua a funcionar. Se uma atu
 | Bikes | `GET /bikes/{id}/state` | Estado atual e eventos permitidos para o papel do token | ✅ Já existe (Fleet Management, PR #4) |
 | Bikes | `POST /bikes/{id}/transitions` | Pedir uma mudança de estado | ✅ Já existe (PR #4) |
 | Bikes | `GET /bikes/{id}/transitions` | Histórico de estados | ✅ Já existe (PR #4) |
-| Live map | `GET /bikes`, `GET /zones` | Os mesmos da página Bikes, mais `latitude`/`longitude`; as zonas com a geometria (`bounds` no mock) | Vista `v_bike_overview` (já tem a posição); tabela `zones` |
+| Live map | `GET /bikes`, `GET /zones` | Os mesmos da página Bikes, mais `latitude`, `longitude` e `positionAt` (última posição); as zonas com `bounds` (retângulo) | ✅ Já existe. Vista `v_bike_overview` (posição de `bike_positions`, gravada a partir da telemetria); tabela `zones`. Polling de 5 s |
 | Maintenance | `GET /maintenance-tickets` | Todos os tickets (`code`, `bikeId`, `source`, `severity`, `title`, `status`, `assignedTo`, `resolutionNotes`...) | ✅ Já existe (PR #15). `assignedTo` é o `sub` do técnico; o nome (`assignedToName`) fica a `null` até vir do Keycloak, por isso o cartão mostra "you" (o próprio) ou "a technician" |
 | Maintenance | `POST /maintenance-tickets/{id}/claim` | O técnico aceita um ticket `OPEN` (sem corpo: quem aceita vem do token) | ✅ Já existe (PR #15). 409 se outro técnico o aceitou primeiro |
 | Maintenance | `POST /maintenance-tickets/{id}/resolve` | O técnico que o aceitou resolve-o: `REPAIRED` ou `RETIRED`, com notas (até 2000 caracteres) | ✅ Já existe (PR #15). `REPAIRED`: `COMPLETE_REPAIR` se a bicicleta não tiver outro ticket por resolver; `RETIRED`: `RETIRE` (409 com a bicicleta em uso) |
@@ -172,7 +182,7 @@ As páginas **Draft** já se podem navegar, mas usam só dados falsos, são só 
 | Rota | Página | Estado |
 |---|---|---|
 | `/` | Overview | ✅ Igual à mockup. Com `overview` e `alerts` na API: resumo, KPIs, zonas e alertas reais; utilização por hora e turnos ainda com dados de exemplo (com aviso). Cada cartão carrega e falha à parte |
-| `/live-map` | Live map | 📝 Draft. Desenho esquemático (sem biblioteca de mapas, ainda por escolher) + lista alternativa (RNF06); filtro de zona (`?zone=`); `?bike=<id>` destaca a bicicleta |
+| `/live-map` | Live map | ✅ Com `bikes` e `overview` na API: posições reais, atualizadas de 5 em 5 s (pára com o separador escondido) e indicador "Live" que fica âmbar sem dados novos (RNF04). Mapa esquemático (sem biblioteca de mapas, ainda por escolher) + lista alternativa (RNF06) com a coluna "Position"; filtro de zona (`?zone=`); `?bike=<id>` destaca a bicicleta. Bicicletas e zonas carregam e falham à parte |
 | `/bikes`, `/bikes/:bikeId` | Bikes | ✅ Lista com pesquisa e filtros no URL; detalhe com estado, histórico e transições permitidas pelo papel (com confirmação) |
 | `/maintenance` | Maintenance | ✅ Fila de tickets Open / Claimed / Resolved com filtro por origem. O técnico faz claim dos tickets abertos e resolve os seus (Repaired / Retired, com notas), com confirmação; os outros papéis só veem o quadro. Falta: atribuir a outro técnico e o detalhe do ticket |
 | `/reports` | Reports | 📝 Draft. KPIs do mês, incluindo o **CO₂ poupado pela frota** (RF13, RF18, o mesmo valor e mês do mock do Overview), heatmap, CO₂ por departamento, padrões ML. Falta: filtros de período/hub/departamento e exportações |
