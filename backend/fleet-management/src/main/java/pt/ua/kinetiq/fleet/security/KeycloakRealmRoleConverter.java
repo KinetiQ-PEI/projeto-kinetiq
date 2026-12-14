@@ -24,22 +24,21 @@ public class KeycloakRealmRoleConverter implements Converter<Jwt, Collection<Gra
 
     @Override
     public Collection<GrantedAuthority> convert(Jwt jwt) {
+        List<ActorRole> roles = actorRoles(jwt);
+        // Nunca conceder acesso por um dos papéis de um token ambíguo.
+        if (roles.size() != 1) {
+            return List.of();
+        }
+        return List.of(new SimpleGrantedAuthority(ROLE_PREFIX + roles.getFirst().name()));
+    }
+
+    static List<ActorRole> actorRoles(Jwt jwt) {
         Map<String, Object> realmAccess = jwt.getClaimAsMap("realm_access");
         if (realmAccess == null || !(realmAccess.get("roles") instanceof Collection<?> roles)) {
             return List.of();
         }
-        List<GrantedAuthority> authorities = roles.stream()
-                .map(String::valueOf)
-                .filter(KeycloakRealmRoleConverter::isActorRole)
-                .distinct()
-                .map(role -> (GrantedAuthority) new SimpleGrantedAuthority(ROLE_PREFIX + role))
+        return Arrays.stream(ActorRole.values())
+                .filter(role -> roles.contains(role.name()))
                 .toList();
-        // Um token com vários papéis não pode passar nas rotas que usam hasAnyRole,
-        // mesmo quando um desses papéis é de staff.
-        return authorities.size() == 1 ? authorities : List.of();
-    }
-
-    private static boolean isActorRole(String name) {
-        return Arrays.stream(ActorRole.values()).anyMatch(role -> role.name().equals(name));
     }
 }

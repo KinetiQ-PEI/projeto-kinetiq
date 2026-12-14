@@ -15,6 +15,7 @@ import pt.ua.kinetiq.fleet.security.TestJwt;
 import java.time.Instant;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -115,7 +116,9 @@ class BikeOverviewControllerTest {
     void tokenWithRiderAndOperatorRolesCannotListTheFleet() throws Exception {
         mvc.perform(get("/bikes")
                         .with(TestJwt.withRealmRoles("rider-17", "RIDER", "FLEET_OPERATOR")))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Token must carry exactly one KinetiQ role"))
+                .andExpect(jsonPath("$.roles", containsInAnyOrder("RIDER", "FLEET_OPERATOR")));
 
         verify(repository, never()).findAll(any(), any());
     }

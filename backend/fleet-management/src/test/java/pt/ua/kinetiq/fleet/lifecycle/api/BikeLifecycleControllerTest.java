@@ -27,6 +27,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -126,8 +127,10 @@ class BikeLifecycleControllerTest {
     @Test
     void tokenWithTwoKinetiqRolesReturns403() throws Exception {
         mvc.perform(get("/bikes/{id}/state", BIKE)
-                        .with(TestJwt.withRealmRoles("someone", "RIDER", "FLEET_OPERATOR")))
-                .andExpect(status().isForbidden());
+                        .with(TestJwt.withRealmRoles("someone", "RIDER", "offline_access", "FLEET_OPERATOR")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Token must carry exactly one KinetiQ role"))
+                .andExpect(jsonPath("$.roles", containsInAnyOrder("RIDER", "FLEET_OPERATOR")));
     }
 
     // ---------- Critérios de aceitação da KIQ-70 ----------

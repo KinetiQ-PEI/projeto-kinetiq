@@ -1,13 +1,19 @@
 package pt.ua.kinetiq.fleet.security;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 import pt.ua.kinetiq.fleet.lifecycle.domain.ActorRole;
 
 import java.util.Arrays;
@@ -19,7 +25,7 @@ import java.util.Arrays;
  *
  * <ul>
  *   <li>Sem token ou com token inválido/expirado → 401.</li>
- *   <li>Token sem nenhum papel do KinetiQ → 403.</li>
+ *   <li>Token sem papel ou com vários papéis do KinetiQ → 403.</li>
  *   <li>Dashboard (lista da frota, histórico, métricas, zonas, alertas e tickets): só staff;
  *       um rider recebe 403.</li>
  *   <li>Registo de bicicletas: registar e editar só o operador; a ficha (com IMEI) só staff.</li>
@@ -50,7 +56,8 @@ public class SecurityConfig {
     };
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) throws Exception {
         http
                 // API sem sessão nem cookies: o token vai em cada pedido, por isso não há CSRF
                 .csrf(AbstractHttpConfigurer::disable)
@@ -73,8 +80,23 @@ public class SecurityConfig {
                         // o que cada um pode mudar é decidido pela máquina de estados
                         .anyRequest().hasAnyRole(KINETIQ_ROLES))
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        .accessDeniedHandler(accessDeniedHandler(resolver))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
         return http.build();
+    }
+
+    private static AccessDeniedHandler accessDeniedHandler(HandlerExceptionResolver resolver) {
+        var bearerHandler = new BearerTokenAccessDeniedHandler();
+        return (request, response, denied) -> {
+            bearerHandler.handle(request, response, denied);
+            // A recusa ocorre antes do controller. Reutiliza o ProblemDetail do ApiExceptionHandler.
+            if (SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken token) {
+                var roles = KeycloakRealmRoleConverter.actorRoles(token.getToken());
+                if (roles.size() > 1) {
+                    resolver.resolveException(request, response, null, new AmbiguousActorRoleException(roles));
+                }
+            }
+        };
     }
 
     /** Authorities a partir dos papéis do realm; o nome do utilizador autenticado é o {@code sub}. */
