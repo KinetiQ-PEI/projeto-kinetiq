@@ -19,3 +19,9 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+/* Live map: an old position is said in the text ("Last seen …"); the colour only adds to it. */
+.bikes-table__stale {
+  color: var(--color-warning-text);
+  font-weight: 600;
+}

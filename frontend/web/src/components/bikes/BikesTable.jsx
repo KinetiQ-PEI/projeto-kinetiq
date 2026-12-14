@@ -1,14 +1,17 @@
 import { Link } from 'react-router-dom'
 import StateBadge from '../StateBadge.jsx'
 import { timeAgo } from '../../utils/format.js'
+import { isStale, positionLabel } from '../liveMap/position.js'
 import './BikesTable.css'
 
 const LOW_BATTERY_PCT = 20
 
 // List of bikes (v_bike_overview). `selectedId` marks the bike open in the detail panel;
 // `linkSearch` keeps the current filters when opening a bike. `data-bike-id` lets the page focus a row's
-// link after the detail panel closes.
-export default function BikesTable({ bikes, selectedId, linkSearch }) {
+// link after the detail panel closes. `positionsLoadedAt` (Live map only) adds a "Position" column: "Just now",
+// "Last seen 3 min ago" or "No position", measured from when the list was loaded.
+export default function BikesTable({ bikes, selectedId, linkSearch, positionsLoadedAt }) {
+  const showPosition = positionsLoadedAt != null
   return (
     <div className="table-scroll">
       <table className="data-table bikes-table">
@@ -21,6 +24,7 @@ export default function BikesTable({ bikes, selectedId, linkSearch }) {
             <th scope="col" className="is-number">Battery</th>
             <th scope="col" className="is-number">Open tickets</th>
             <th scope="col">State since</th>
+            {showPosition && <th scope="col">Position</th>}
           </tr>
         </thead>
         <tbody>
@@ -52,6 +56,11 @@ export default function BikesTable({ bikes, selectedId, linkSearch }) {
                 <td>
                   <time dateTime={bike.stateChangedAt}>{timeAgo(Date.parse(bike.stateChangedAt))}</time>
                 </td>
+                {showPosition && (
+                  <td className={isStale(bike, positionsLoadedAt) ? 'bikes-table__stale' : undefined}>
+                    {positionLabel(bike, positionsLoadedAt)}
+                  </td>
+                )}
               </tr>
             )
           })}
