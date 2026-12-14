@@ -175,7 +175,7 @@ def processed_consumer_at_end(bootstrap):
 
 
 def describe_group(admin):
-    """Devolve {membro: [partições do raw]} do consumer group do serviço."""
+    """Devolve {member_id: [partições do raw]} do consumer group do serviço."""
     try:
         group = admin.describe_consumer_groups([GROUP_ID], request_timeout=5)[GROUP_ID].result()
     except Exception:  # grupo ainda a formar-se: conta como sem membros
@@ -183,7 +183,8 @@ def describe_group(admin):
     members = {}
     for member in group.members:
         partitions = member.assignment.topic_partitions if member.assignment else []
-        members[f"{member.host}/{member.client_id}"] = sorted(
+        # member_id é único por consumidor; o host e o client_id podem repetir-se entre réplicas
+        members[member.member_id] = sorted(
             tp.partition for tp in partitions if tp.topic == RAW_TOPIC)
     return members
 
@@ -240,7 +241,9 @@ def run_one(args, admin, replicas, raw_partitions, run_year):
         "stable_rate": round(rate, 1) if rate else None,
         "stable_seconds": stable_seconds,
         "max_members_with_partitions": max_members,
-        "assignment": {member.split("/")[0]: parts for member, parts in sorted(best_assignment.items())},
+        # c1, c2, ...: um por consumidor do grupo, por ordem das partições (os sem partições no fim)
+        "assignment": {f"c{i}": parts for i, parts in enumerate(
+            sorted(best_assignment.values(), key=lambda p: (not p, p)), start=1)},
     }
     print(f"  {result['received']}/{result['messages']} em {drain_s} s; débito estável "
           f"{result['stable_rate']} msg/s ({stable_seconds} s com {useful} consumidores); "
