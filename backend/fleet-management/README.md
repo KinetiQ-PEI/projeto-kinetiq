@@ -206,6 +206,57 @@ O que acontece à bicicleta:
 
 Só técnicos aceitam e resolvem tickets, e só o técnico que aceitou o ticket o pode resolver.
 
+## Alertas da frota (KIQ-68)
+
+O serviço gera os alertas a partir da telemetria validada e grava-os. As duas partes estão em
+`pt.ua.kinetiq.fleet.alerts`:
+
+```
+telemetry.device.processed ──▶ TelemetryAlertsListener + AlertRules ──▶ fleet.alerts (chave = bikeId)
+fleet.alerts (regras e ML) ──▶ FleetAlertsListener ──▶ tabelas alerts + fleet_events
+```
+
+| Alerta | Quando | Severidade | `zoneId` |
+|---|---|---|---|
+| `LOW_BATTERY` | Bateria abaixo de 15% / abaixo de 5% | `WARNING` / `CRITICAL` | Zona onde a bicicleta está, se houver |
+| `UNAUTHORIZED_ZONE` | A bicicleta entra numa zona `RESTRICTED` (`zone_for_point`) | `WARNING` | Código da zona proibida |
+| `CONNECTION_LOST` | Mais de 2 minutos sem telemetria da bicicleta | `INFO` | Última zona conhecida, se houver |
+
+**Sem repetições:** cada alerta sai uma vez quando a condição começa. Um `LOW_BATTERY` por descida abaixo de
+cada limite (a 14% sai `WARNING`, a 4% sai `CRITICAL`, e só volta a sair se a bateria subir e descer outra
+vez); um `UNAUTHORIZED_ZONE` por entrada na zona; um `CONNECTION_LOST` por perda de ligação (volta a contar
+quando chega telemetria).
+
+**Telemetria antiga:** só geram alertas leituras com menos de 1 minuto (`KINETIQ_ALERTS_MAX_TELEMETRY_AGE`).
+Depois de o Telemetry Processing ou o Fleet Management estarem em baixo, o atraso acumulado chega ao tópico (ou é
+lido) de seguida, e sem este limite geraria `LOW_BATTERY` e `UNAUTHORIZED_ZONE` de situações que já passaram.
+As leituras antigas não mexem no estado das regras: se a situação ainda se mantiver, o alerta sai com a primeira
+leitura atual. (O `bike_positions` continua a gravar tudo; isto é só para os alertas.)
+
+O estado das regras fica em memória: depois de reiniciar o serviço, uma condição que já estava ativa volta a
+gerar um alerta, e o `CONNECTION_LOST` só se aplica a bicicletas de que chegou telemetria desde o arranque.
+O listener das regras tem grupo próprio e começa no fim do tópico, para não reavaliar telemetria antiga.
+
+**Gravação:** o `alertId` é a chave de `alerts` e de `fleet_events` (com `ON CONFLICT DO NOTHING`), por isso
+um reenvio não duplica. A mensagem inteira fica em `fleet_events.payload`. Alertas inválidos ou de bicicletas
+ou zonas que não existem na base de dados ficam no log e são ignorados. Não se usa o JDBC Sink porque as
+mensagens não trazem schema (`docs/data-model.md`, secção 4).
+
+| Variável | Valor por omissão | Para quê |
+|---|---|---|
+| `KINETIQ_ALERTS_CONNECTION_TIMEOUT` | `PT2M` | Tempo sem telemetria até `CONNECTION_LOST` |
+| `KINETIQ_ALERTS_CONNECTION_CHECK_INTERVAL` | `PT15S` | De quanto em quanto tempo se procuram bicicletas sem sinal |
+| `KINETIQ_ALERTS_MAX_TELEMETRY_AGE` | `PT1M` | Idade máxima de uma leitura para gerar alertas |
+
+Para testar (precisa do Telemetry Processing a publicar em `telemetry.device.processed`):
+
+```bash
+docker compose --profile app --profile simulation up -d --build
+docker compose exec postgres psql -U kinetiq -d kinetiq \
+  -c "SELECT bike_id, alert_type, severity, zone_code, details, occurred_at FROM alerts ORDER BY occurred_at DESC;"
+docker compose stop simulator    # ~2 min depois aparece um CONNECTION_LOST por bicicleta
+```
+
 ## Evento no Kafka
 
 Cada mudança de estado publica uma mensagem no tópico **`fleet.events.status`** (chave = `bikeId`, para as
@@ -252,6 +303,8 @@ Os testes cobrem:
 - **API:** os códigos 200, 400, 401, 403, 404 e 409, com JWT simulado (`spring-security-test`) no formato
   do Keycloak. Inclui os critérios da KIQ-70: técnico a pedir `RETIRE` de uma bicicleta `AVAILABLE` → 403,
   operador → 200, e o papel no corpo é ignorado.
+- **Alertas:** cada regra, a não-repetição, a telemetria antiga ignorada, a leitura da telemetria e a gravação (mensagens válidas, inválidas e
+  recusadas pela base de dados).
 
 ## Integração no repositório
 
