@@ -227,6 +227,12 @@ cada limite (a 14% sai `WARNING`, a 4% sai `CRITICAL`, e só volta a sair se a b
 vez); um `UNAUTHORIZED_ZONE` por entrada na zona; um `CONNECTION_LOST` por perda de ligação (volta a contar
 quando chega telemetria).
 
+**Telemetria antiga:** só geram alertas leituras com menos de 1 minuto (`KINETIQ_ALERTS_MAX_TELEMETRY_AGE`).
+Depois de o Telemetry Processing ou o Fleet Management estarem em baixo, o atraso acumulado chega ao tópico (ou é
+lido) de seguida, e sem este limite geraria `LOW_BATTERY` e `UNAUTHORIZED_ZONE` de situações que já passaram.
+As leituras antigas não mexem no estado das regras: se a situação ainda se mantiver, o alerta sai com a primeira
+leitura atual. (O `bike_positions` continua a gravar tudo; isto é só para os alertas.)
+
 O estado das regras fica em memória: depois de reiniciar o serviço, uma condição que já estava ativa volta a
 gerar um alerta, e o `CONNECTION_LOST` só se aplica a bicicletas de que chegou telemetria desde o arranque.
 O listener das regras tem grupo próprio e começa no fim do tópico, para não reavaliar telemetria antiga.
@@ -240,6 +246,7 @@ mensagens não trazem schema (`docs/data-model.md`, secção 4).
 |---|---|---|
 | `KINETIQ_ALERTS_CONNECTION_TIMEOUT` | `PT2M` | Tempo sem telemetria até `CONNECTION_LOST` |
 | `KINETIQ_ALERTS_CONNECTION_CHECK_INTERVAL` | `PT15S` | De quanto em quanto tempo se procuram bicicletas sem sinal |
+| `KINETIQ_ALERTS_MAX_TELEMETRY_AGE` | `PT1M` | Idade máxima de uma leitura para gerar alertas |
 
 Para testar (precisa do Telemetry Processing a publicar em `telemetry.device.processed`):
 
@@ -296,7 +303,7 @@ Os testes cobrem:
 - **API:** os códigos 200, 400, 401, 403, 404 e 409, com JWT simulado (`spring-security-test`) no formato
   do Keycloak. Inclui os critérios da KIQ-70: técnico a pedir `RETIRE` de uma bicicleta `AVAILABLE` → 403,
   operador → 200, e o papel no corpo é ignorado.
-- **Alertas:** cada regra, a não-repetição, a leitura da telemetria e a gravação (mensagens válidas, inválidas e
+- **Alertas:** cada regra, a não-repetição, a telemetria antiga ignorada, a leitura da telemetria e a gravação (mensagens válidas, inválidas e
   recusadas pela base de dados).
 
 ## Integração no repositório
