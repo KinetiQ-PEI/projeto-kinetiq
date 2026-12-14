@@ -1,28 +1,31 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader.jsx'
-import DraftNotice from '../components/DraftNotice.jsx'
-import DataState from '../components/DataState.jsx'
+import LiveIndicator from '../components/LiveIndicator.jsx'
+import CardState, { LoadError } from '../components/CardState.jsx'
 import Card from '../components/Card.jsx'
 import SelectField from '../components/SelectField.jsx'
 import StateBadge from '../components/StateBadge.jsx'
 import BikesTable from '../components/bikes/BikesTable.jsx'
 import MapDrawing, { MapLegend } from '../components/liveMap/MapDrawing.jsx'
+import { hasPosition, isStale, positionLabel } from '../components/liveMap/position.js'
 import useAsync from '../hooks/useAsync.js'
+import usePolling from '../hooks/usePolling.js'
 import { listBikes } from '../services/bikesService.js'
 import { getZones } from '../services/overviewService.js'
 import './LiveMapPage.css'
 
+// Until the WebSocket Service exists (RF04), the bikes are polled every 5 s (the simulator sends every 2 s).
+const REFRESH_MS = 5000
+// Three missed refreshes in a row: the indicator turns amber (RNF04).
+const LIVE_STALE_AFTER_MS = 3 * REFRESH_MS
 const ALL_ZONES = ''
 
-async function loadMap() {
-  const [bikes, zones] = await Promise.all([listBikes(), getZones()])
-  return { bikes, zones }
-}
-
-const hasPosition = (b) => b.latitude != null && b.longitude != null
+// Retired bikes have left the fleet and the live map (as the Retire confirmation says). Only this page hides
+// them: the Bikes page still lists them.
+const inFleet = (bike) => bike.state !== 'RETIRED'
 
 // The bike asked for with ?bike=: where it is, or why it is not on the map.
-function LocatedBike({ bikeId, bike, hiddenByFilter }) {
+function LocatedBike({ bikeId, bike, hiddenByFilter, now }) {
   return (
     <Card title="Located bike" className="live-map__located">
       {!bike && <p className="table-empty">Bike {bikeId} was not found.</p>}
@@ -34,7 +37,9 @@ function LocatedBike({ bikeId, bike, hiddenByFilter }) {
             </Link>
             <StateBadge state={bike.state} />
           </p>
-          {hasPosition(bike) ? (
+          {!inFleet(bike) ? (
+            <p className="table-empty">This bike is retired, so it is not on the live map.</p>
+          ) : hasPosition(bike) ? (
             <dl className="live-map__facts">
               <div>
                 <dt>Zone</dt>
@@ -50,6 +55,10 @@ function LocatedBike({ bikeId, bike, hiddenByFilter }) {
                   {bike.latitude.toFixed(4)}, {bike.longitude.toFixed(4)}
                 </dd>
               </div>
+              <div>
+                <dt>Last update</dt>
+                <dd className={isStale(bike, now) ? 'live-map__stale' : undefined}>{positionLabel(bike, now)}</dd>
+              </div>
             </dl>
           ) : (
             <p className="table-empty">This bike has no known position, so it is not on the map.</p>
@@ -61,23 +70,37 @@ function LocatedBike({ bikeId, bike, hiddenByFilter }) {
   )
 }
 
-// Mockup: live-map.html · Requirements: RF17, RNF02, RNF06 (list alternative), RNF12 (zone filter)
+// Mockup: live-map.html · Requirements: RF17, RNF02, RNF04, RNF06 (list alternative), RNF12 (zone filter)
 // Route: /live-map?bike=MB-2026-042 (from "Locate on map") highlights that bike; ?zone= filters by zone.
-// DRAFT: a static drawing stands in for the real map until the team picks a map library.
+// The bikes and the zones load and fail on their own: without the zones the map still shows the bikes.
+// The map is a schematic drawing until the team picks a map library.
 export default function LiveMapPage() {
-  const { status, data, reload } = useAsync(loadMap)
+  const bikes = useAsync(listBikes)
+  const zones = useAsync(getZones)
   const [params, setParams] = useSearchParams()
   const bikeId = params.get('bike')?.toUpperCase() ?? null
 
+  // Polling only refreshes (keeps the last data if a request fails): it never moves focus or announces.
+  // The zones hardly change, so they are only asked again while they have never loaded.
+  usePolling(() => {
+    bikes.refresh()
+    if (zones.data == null) zones.refresh()
+  }, REFRESH_MS)
+
   // Every zone is drawn; only hubs are filters (bikes belong to a hub, not to the operating area or a
   // restricted zone). Any other ?zone= counts as no filter, so the select and the list always agree.
-  const zones = data?.zones ?? []
-  const hubs = zones.filter((z) => z.kind === 'HUB')
+  const zoneList = zones.data ?? []
+  const hubs = zoneList.filter((z) => z.kind === 'HUB')
   const zoneParam = params.get('zone') ?? ALL_ZONES
   const zone = hubs.some((z) => z.zoneId === zoneParam) ? zoneParam : ALL_ZONES
-  const onMap = (data?.bikes ?? []).filter(hasPosition)
-  const visible = onMap.filter((b) => !zone || b.zoneCode === zone)
-  const located = bikeId && data?.bikes.find((b) => b.bikeId === bikeId)
+  const now = bikes.updatedAt
+
+  const fleet = (bikes.data ?? []).filter(inFleet)
+  const inZone = (b) => !zone || b.zoneCode === zone
+  const onMap = fleet.filter(hasPosition)
+  const visible = onMap.filter(inZone)
+  const listed = fleet.filter(inZone)
+  const located = bikeId && bikes.data?.find((b) => b.bikeId === bikeId)
 
   function setZone(value) {
     setParams(
@@ -96,48 +119,57 @@ export default function LiveMapPage() {
       <PageHeader
         eyebrow="Fleet positions"
         title="Live map"
-        subtitle={data && `${onMap.length} bikes with a known position`}
+        subtitle={bikes.data && `${onMap.length} ${onMap.length === 1 ? 'bike' : 'bikes'} with a known position`}
         actions={
-          data && (
-            <SelectField
-              label="Zone"
-              value={zone}
-              onChange={setZone}
-              minWidth={160}
-              options={[{ value: ALL_ZONES, label: 'All zones' }, ...hubs.map((z) => ({ value: z.zoneId, label: z.name }))]}
-            />
-          )
+          <>
+            <LiveIndicator updatedAt={bikes.updatedAt} staleAfterMs={LIVE_STALE_AFTER_MS} />
+            {zones.data == null && zones.status === 'error' ? (
+              <LoadError what="the zones" error={zones.error} onRetry={zones.reload} />
+            ) : (
+              <SelectField
+                label="Zone"
+                value={zone}
+                onChange={setZone}
+                minWidth={160}
+                disabled={zones.data == null}
+                options={[{ value: ALL_ZONES, label: 'All zones' }, ...hubs.map((z) => ({ value: z.zoneId, label: z.name }))]}
+              />
+            )}
+          </>
         }
       />
-      <DraftNotice />
 
-      <DataState status={status} hasData={Boolean(data)} onRetry={reload}>
-        {data && (
+      <CardState resource={bikes} title="Map" what="the bike positions">
+        {(_, notice) => (
           <>
             <div className={bikeId ? 'live-map__row has-located' : 'live-map__row'}>
-              <Card title="Map" meta="Schematic drawing · not to scale">
-                <MapDrawing zones={zones} bikes={visible} selectedId={bikeId} />
+              <Card title="Map" meta="Schematic map" notice={notice}>
+                {zones.data == null && zones.status === 'error' && (
+                  <p className="table-empty">The zones could not be loaded: only the bikes are drawn.</p>
+                )}
+                <MapDrawing zones={zoneList} bikes={visible} selectedId={bikeId} now={now} />
                 <MapLegend />
               </Card>
               {bikeId && (
                 <LocatedBike
                   bikeId={bikeId}
                   bike={located}
-                  hiddenByFilter={Boolean(located && hasPosition(located) && !visible.includes(located))}
+                  now={now}
+                  hiddenByFilter={Boolean(located && inFleet(located) && hasPosition(located) && !visible.includes(located))}
                 />
               )}
             </div>
 
             <Card title="Bike list" meta={<span role="status">{visible.length} bikes on the map</span>}>
-              {visible.length > 0 ? (
-                <BikesTable bikes={visible} selectedId={bikeId} />
+              {listed.length > 0 ? (
+                <BikesTable bikes={listed} selectedId={bikeId} positionsLoadedAt={now} />
               ) : (
-                <p className="table-empty">No bikes with a known position in this zone.</p>
+                <p className="table-empty">No bikes in this zone.</p>
               )}
             </Card>
           </>
         )}
-      </DataState>
+      </CardState>
     </>
   )
 }

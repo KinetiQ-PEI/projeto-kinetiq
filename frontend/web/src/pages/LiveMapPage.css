@@ -45,3 +45,9 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+
+/* Old position: said in the text ("Last seen …"); the colour only adds to it. */
+.live-map__stale {
+  color: var(--color-warning-text);
+  font-weight: 600;
+}
