@@ -137,6 +137,27 @@
   box-shadow: none;
 }
 
+/* Old position (not seen for over a minute): outline only, no colour fill (shape + outline, not colour alone). */
+.map-marker.is-stale {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 3px var(--marker-color, var(--color-icon-muted)), 0 0 0 2px #ffffff, 0 0 0 3px rgba(16, 24, 40, 0.55);
+}
+
+/* The triangle is cut with clip-path, so its outline is a smaller white triangle on top of the coloured one. */
+.map-marker--triangle.is-stale {
+  position: relative;
+  background: var(--marker-color, var(--color-icon-muted));
+  box-shadow: none;
+}
+
+.map-marker--triangle.is-stale::after {
+  content: '';
+  position: absolute;
+  inset: 5px 3px 2px;
+  background: #ffffff;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
 .map-legend {
   display: flex;
   flex-wrap: wrap;
