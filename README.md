@@ -398,6 +398,14 @@ O connector usa sessões MQTT limpas (`connect.mqtt.clean` fica no valor por omi
 `client.id` fixo, ver "Connectors"): o que for publicado enquanto ele está desligado do Mosquitto não
 lhe fica guardado. Se o validador mostrar perdas depois de um reinício, a causa provável é esta.
 
+### Testes de stress e escalabilidade (KIQ-54)
+
+O [tools/stress_test_pipeline.py](tools/stress_test_pipeline.py) sobe a cadência MQTT por patamares
+(250 → 1000 msg/s) até ao ponto de rutura (RNF14, RNF15). O
+[tools/scalability_test.py](tools/scalability_test.py) mede o débito do Telemetry Processing com 1, 2 e 3
+réplicas no mesmo consumer group (RNF16, RNF18). Argumento arquitetural, limites, como correr e
+resultados: [docs/scalability.md](docs/scalability.md).
+
 ### Ligar hardware real ao broker MQTT
 
 O dispositivo liga-se ao **IP da máquina que corre o Docker** (ex.: `192.168.x.y:1883`), nunca a `localhost`.
