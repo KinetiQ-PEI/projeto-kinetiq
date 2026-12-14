@@ -11,10 +11,10 @@
     <description>SMTs do KinetiQ para o Kafka Connect (ex.: bikeId como tag do InfluxDB)</description>
 
     <properties>
-        <!-- O cp-kafka-connect 8.0.2 corre em Java 21 e traz o Kafka 4.0 -->
+        <!-- O cp-kafka-connect 8.1.7 corre em Java 21 e traz o Kafka 4.1 -->
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <kafka.version>4.0.0</kafka.version>
+        <kafka.version>4.1.0</kafka.version>
         <junit.version>5.12.2</junit.version>
     </properties>
 

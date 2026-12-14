@@ -30,6 +30,15 @@ class KeycloakRealmRoleConverterTest {
     }
 
     @Test
+    void tokenWithRiderAndOperatorRolesHasNoAuthorities() {
+        Jwt jwt = token()
+                .claim("realm_access", Map.of("roles", List.of("RIDER", "FLEET_OPERATOR")))
+                .build();
+
+        assertThat(converter.convert(jwt)).isEmpty();
+    }
+
+    @Test
     void tokenWithoutRealmAccessHasNoAuthorities() {
         Jwt jwt = token().claim("scope", "openid").build();
 

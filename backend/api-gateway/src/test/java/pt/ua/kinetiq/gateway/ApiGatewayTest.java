@@ -40,6 +40,7 @@ import static org.mockito.Mockito.when;
 class ApiGatewayTest {
 
     private static final String VALID_TOKEN = "valid-token";
+    private static final String RIDER_TOKEN = "rider-token";
 
     private static final AtomicReference<String> lastUri = new AtomicReference<>();
     private static final AtomicReference<String> lastAuthorization = new AtomicReference<>();
@@ -53,9 +54,12 @@ class ApiGatewayTest {
                 lastUri.set(exchange.getRequestURI().toString());
                 lastAuthorization.set(exchange.getRequestHeaders().getFirst(HttpHeaders.AUTHORIZATION));
                 lastBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-                byte[] body = "{\"from\":\"fleet-management\"}".getBytes(StandardCharsets.UTF_8);
+                boolean forbiddenRider = "/alerts".equals(exchange.getRequestURI().getPath())
+                        && ("Bearer " + RIDER_TOKEN).equals(lastAuthorization.get());
+                byte[] body = (forbiddenRider ? "{\"error\":\"forbidden\"}"
+                        : "{\"from\":\"fleet-management\"}").getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
-                exchange.sendResponseHeaders(200, body.length);
+                exchange.sendResponseHeaders(forbiddenRider ? 403 : 200, body.length);
                 exchange.getResponseBody().write(body);
                 exchange.close();
             });
@@ -96,6 +100,12 @@ class ApiGatewayTest {
                 .claim("realm_access", Map.of("roles", List.of("FLEET_OPERATOR")))
                 .build();
         when(jwtDecoder.decode(VALID_TOKEN)).thenReturn(Mono.just(jwt));
+        Jwt riderJwt = Jwt.withTokenValue(RIDER_TOKEN)
+                .header("alg", "RS256")
+                .subject("rider-1")
+                .claim("realm_access", Map.of("roles", List.of("RIDER")))
+                .build();
+        when(jwtDecoder.decode(RIDER_TOKEN)).thenReturn(Mono.just(riderJwt));
     }
 
     // ---------- Segurança ----------
@@ -146,6 +156,17 @@ class ApiGatewayTest {
         assertThat(lastUri.get()).isEqualTo("/bikes/MB-2026-001/state?role=X");
         // O serviço recebe o mesmo token, para validar e ler dele o papel e o id
         assertThat(lastAuthorization.get()).isEqualTo("Bearer " + VALID_TOKEN);
+    }
+
+    @Test
+    void downstreamForbiddenResponseIsPreservedForRider() {
+        client.get().uri("/api/alerts")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + RIDER_TOKEN)
+                .exchange()
+                .expectStatus().isForbidden();
+
+        assertThat(lastUri.get()).isEqualTo("/alerts");
+        assertThat(lastAuthorization.get()).isEqualTo("Bearer " + RIDER_TOKEN);
     }
 
     @Test
