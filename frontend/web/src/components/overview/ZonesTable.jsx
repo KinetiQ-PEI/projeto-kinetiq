@@ -5,12 +5,13 @@ import { percent } from '../../utils/format.js'
 import './ZonesTable.css'
 
 // Bikes per zone and state (RF26). Availability = available ÷ (available + in use + in maintenance).
-export default function ZonesTable({ zones, zoneStats }) {
+export default function ZonesTable({ zones, zoneStats, notice }) {
   const zoneName = Object.fromEntries(zones.map((z) => [z.zoneId, z.name]))
 
   return (
     <Card
       title="Zones"
+      notice={notice}
       action={
         <Link to="/live-map" className="card__link">
           Open live map
@@ -39,7 +40,9 @@ export default function ZonesTable({ zones, zoneStats }) {
           </thead>
           <tbody>
             {zoneStats.map((row) => {
-              const availability = percent(row.AVAILABLE, row.AVAILABLE + row.IN_USE + row.IN_MAINTENANCE)
+              const bikes = row.AVAILABLE + row.IN_USE + row.IN_MAINTENANCE
+              // A zone without bikes has no availability: "—" and an empty bar, not 0%.
+              const availability = bikes > 0 ? percent(row.AVAILABLE, bikes) : null
               return (
                 <tr key={row.zoneId}>
                   <th scope="row">{zoneName[row.zoneId] ?? row.zoneId}</th>
@@ -49,9 +52,18 @@ export default function ZonesTable({ zones, zoneStats }) {
                   <td>
                     <div className="zones-table__meter">
                       <div className="zones-table__track" aria-hidden="true">
-                        <div className="zones-table__fill" style={{ width: `${availability}%` }} />
+                        <div className="zones-table__fill" style={{ width: `${availability ?? 0}%` }} />
                       </div>
-                      <span className="zones-table__value">{availability}%</span>
+                      <span className="zones-table__value">
+                        {availability == null ? (
+                          <>
+                            <span aria-hidden="true">—</span>
+                            <span className="sr-only">No bikes</span>
+                          </>
+                        ) : (
+                          `${availability}%`
+                        )}
+                      </span>
                     </div>
                   </td>
                 </tr>

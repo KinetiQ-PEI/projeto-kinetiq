@@ -74,7 +74,8 @@ validar a mensagem e criariam séries a mais.
 **Measurement `bike_telemetry_hourly`** (bucket `telemetry_hourly`, 400 dias), escrita pela task
 `telemetry_hourly_downsample`: por bicicleta e por hora, `speed_kmh_mean`, `battery_level_mean` e
 `distance_km` (diferença do odómetro na hora). Serve o BI e a previsão de procura sem guardar o detalhe
-das posições.
+das posições. Com o simulador, a `distance_km` sai errada na hora em que ele reinicia (ver
+[telemetry-storage.md](telemetry-storage.md#limitações-conhecidas)).
 
 ## 3. PostgreSQL + PostGIS: dados operacionais
 
@@ -85,7 +86,9 @@ Gerido pelo Flyway do Fleet Management Service (`backend/fleet-management/src/ma
 | `V1__bike_lifecycle.sql` | `bikes` (estado) e `bike_state_transitions` | Máquina de estados |
 | `V2__fleet_data_model.sql` | Zonas, posições, alertas, tickets, viagens, event store, vistas | Modelos de dados |
 | `V2_1__data_model_fixes.sql` | Correções da revisão: event store sem `DELETE` nem `TRUNCATE`, retenção e direito ao esquecimento, `zone_for_point`, zona proibida de exemplo | Modelos de dados |
-| `V3__...` | Colunas de registo da bicicleta (série, IMEI, modelo, hub, pool) | Endpoints de registo |
+| `V2_2__trip_end_reason.sql` | Motivo do fim da viagem e odómetro inicial | Registo de viagens |
+| `V3__bike_registration.sql` | Colunas de registo da bicicleta (número de série, IMEI, modelo, hub, quem registou) | Registo individual (KIQ-58) |
+| `V4__business_invariants.sql` | Invariantes de negócio verificados pela BD e vista `v_invariant_violations` | Invariantes (KIQ-51) |
 
 ```mermaid
 erDiagram
@@ -98,11 +101,17 @@ erDiagram
     zones |o--o{ bike_positions : "está em"
     zones |o--o{ alerts : "zona violada"
     zones |o--o{ trips : "início / fim"
+    zones |o--o{ bikes : "hub da bicicleta"
 
     bikes {
         varchar bike_id PK "MB-AAAA-NNN"
         varchar state "AVAILABLE, IN_USE, IN_MAINTENANCE, RETIRED"
         timestamptz state_changed_at
+        varchar serial_number UK
+        char imei UK "15 dígitos"
+        varchar model
+        int home_zone_id FK "hub"
+        timestamptz registered_at
     }
     zones {
         int zone_id PK
@@ -167,15 +176,47 @@ Também cria:
   `NORTH_CAMPUS`, `LIBRARY_HUB`, `STATION_HUB` e `SPORTS_HALL` (os nomes dos mockups) e a zona proibida
   `CONSTRUCTION_SITE`, que o circuito atravessa (para testar alertas `UNAUTHORIZED_ZONE`).
 
+### Invariantes de negócio (V4, KIQ-51)
+
+O serviço já cumpre estas regras. A V4 põe-nas também na base de dados, para um bug, um script ou um
+`UPDATE` à mão não deixarem os dados inconsistentes. As regras que envolvem várias tabelas são
+verificadas no `COMMIT` (constraint triggers `DEFERRABLE INITIALLY DEFERRED`), quando a transação já
+gravou o estado, o histórico e a viagem.
+
+| Regra | Como é garantida |
+|---|---|
+| Uma bicicleta `RETIRED` não muda mais de estado | trigger em `bikes` |
+| `IN_USE` se e só se tem exatamente uma viagem aberta | constraint trigger em `bikes` e `trips` (+ o índice único `uq_trips_one_active_per_bike`) |
+| Cada transição parte do estado em que a anterior deixou a bicicleta, e a última termina no estado atual | constraint trigger em `bike_state_transitions` |
+| Um alerta tem no máximo um ticket por resolver | índice único `uq_tickets_one_unresolved_per_alert` |
+
+`v_invariant_violations` lista o que estiver inconsistente (deve estar sempre vazia), incluindo o que a
+BD não bloqueia: uma bicicleta `RETIRED` com tickets por resolver.
+
+```sql
+SELECT * FROM v_invariant_violations;
+```
+
+Consequência: `forget_rider()` falha se o rider estiver a meio de uma viagem (termina-se a viagem primeiro).
+
+**Limite conhecido (consistência com o Kafka):** o evento `fleet.events.status` é enviado depois do
+`COMMIT`. Se o Kafka estiver em baixo, a mudança de estado fica gravada mas o evento perde-se (fica só no
+log). A solução é um *transactional outbox*: gravar o evento numa tabela na mesma transação e publicá-lo
+a seguir. Fica para depois da MS4.
+
 ## 4. Ligação Kafka → bases de dados (sinks)
 
 Os connectors ficam em `infra/kafka-connect/connectors/`. O que cada um tem de fazer:
 
 | Connector | Lê de | Escreve em | Notas |
 |---|---|---|---|
-| InfluxDB Sink | `telemetry.device.processed` | `bike_telemetry` no bucket `telemetry` | Escreve pela API v1: base de dados `telemetry`, utilizador `kafka-connect` (criado pelo script de setup). `bikeId` vira a tag `bike_id`; os campos de `location` e `metrics` passam a fields com os nomes da tabela da secção 2 |
+| InfluxDB Sink (`influxdb-sink-telemetry`) | `telemetry.device.processed` | `bike_telemetry` no bucket `telemetry` | InfluxDB Sink da Confluent 1.2.12 (licença de avaliação, ver [telemetry-storage.md](telemetry-storage.md#licença-do-influxdb-sink)), pela API v1: base de dados `telemetry`, utilizador `kafka-connect` (criado pelo script de setup). As SMTs `Flatten`, `ReplaceField`, `Cast` e `FieldToTag` (nossa) fazem do `bikeId` a tag `bike_id` e dos campos de `location` e `metrics` os fields da secção 2, sempre com os tipos dessa tabela |
 | Consumidor do Fleet Management (`FleetAlertsListener`) | `fleet.alerts` | tabelas `alerts` e `fleet_events` | Insert por `alert_id`, com `ON CONFLICT DO NOTHING` (reenvios não duplicam); a mensagem inteira em `fleet_events.payload` |
 | JDBC Sink | `fleet.events.status` | tabela `fleet_events` | Insert por `event_id`; o evento inteiro em `payload` |
+
+A tabela `bike_positions` não usa connector: é o Fleet Management que lê o `telemetry.device.processed`
+(precisa de `zone_for_point` e de ignorar mensagens fora de ordem, o que o JDBC Sink não faz).
+Detalhes e como testar: [telemetry-storage.md](telemetry-storage.md).
 
 **Atenção ao JDBC Sink:** só escreve mensagens que tragam schema (Avro, JSON Schema, ou JSON com o
 envelope `{"schema": ..., "payload": ...}`). Os nossos produtores enviam JSON simples, por isso há duas

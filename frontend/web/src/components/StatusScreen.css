@@ -1,0 +1,31 @@
+.status-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px var(--page-padding-x);
+}
+
+.status-screen__card {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 32px;
+}
+
+.status-screen__logo {
+  height: 26px;
+  width: auto;
+}
+
+.status-screen__title {
+  font-size: 24px;
+}
+
+.status-screen p {
+  margin: 0;
+  color: var(--color-text-strong);
+}

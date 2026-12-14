@@ -1,5 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { NAV_ITEMS } from '../data/navigation.js'
+import { currentUser } from '../services/session.js'
+import UserMenu from '../components/UserMenu.jsx'
 import logo from '../assets/logo.png'
 import './AppLayout.css'
 
@@ -32,12 +34,10 @@ export default function AppLayout() {
             ))}
           </nav>
 
-          {/* TODO: fleet selector and user come from Keycloak / API later (mock for now). */}
+          {/* TODO: the fleet selector comes from the API later (mock for now). */}
           <div className="app-header__user">
             <span className="app-header__fleet">Campus Aveiro fleet</span>
-            <div className="app-header__avatar" title="Rita Almeida · Fleet Operator">
-              RA
-            </div>
+            <UserMenu user={currentUser} />
           </div>
         </div>
       </header>

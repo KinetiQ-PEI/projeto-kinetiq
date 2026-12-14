@@ -2,6 +2,7 @@ package pt.ua.kinetiq.fleet.maintenance;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import pt.ua.kinetiq.fleet.security.AuthenticatedActor;
 
 import java.util.List;
 import java.util.UUID;
@@ -27,6 +29,7 @@ import java.util.UUID;
  *   <li>POST /maintenance-tickets/{id}/resolve     técnico resolve (REPAIRED / RETIRED)</li>
  *   <li>POST /bikes/{bikeId}/breakdown             rider reporta avaria</li>
  * </ul>
+ * Quem pede (papel e id) vem do token do Keycloak, ver {@link AuthenticatedActor}.
  */
 @RestController
 public class MaintenanceController {
@@ -62,27 +65,32 @@ public class MaintenanceController {
 
     @PostMapping("/maintenance-tickets")
     @ResponseStatus(HttpStatus.CREATED)
-    public MaintenanceTicket open(@Valid @RequestBody MaintenanceRequests.OpenTicket request) {
-        return service.open(request.bikeId(), request.alertId(), request.reason(), request.actorRole(),
-                request.actorId());
+    public MaintenanceTicket open(@Valid @RequestBody MaintenanceRequests.OpenTicket request,
+                                  Authentication authentication) {
+        AuthenticatedActor actor = AuthenticatedActor.from(authentication);
+        return service.open(request.bikeId(), request.alertId(), request.reason(), actor.role(), actor.id());
     }
 
     @PostMapping("/maintenance-tickets/{ticketId}/claim")
-    public MaintenanceTicket claim(@PathVariable UUID ticketId, @Valid @RequestBody MaintenanceRequests.Claim request) {
-        return service.claim(ticketId, request.actorRole(), request.actorId());
+    public MaintenanceTicket claim(@PathVariable UUID ticketId, Authentication authentication) {
+        AuthenticatedActor actor = AuthenticatedActor.from(authentication);
+        return service.claim(ticketId, actor.role(), actor.id());
     }
 
     @PostMapping("/maintenance-tickets/{ticketId}/resolve")
     public MaintenanceTicket resolve(@PathVariable UUID ticketId,
-                                     @Valid @RequestBody MaintenanceRequests.Resolve request) {
-        return service.resolve(ticketId, request.actorRole(), request.actorId(), request.resolution(),
-                request.notes());
+                                     @Valid @RequestBody MaintenanceRequests.Resolve request,
+                                     Authentication authentication) {
+        AuthenticatedActor actor = AuthenticatedActor.from(authentication);
+        return service.resolve(ticketId, actor.role(), actor.id(), request.resolution(), request.notes());
     }
 
     @PostMapping("/bikes/{bikeId}/breakdown")
     @ResponseStatus(HttpStatus.CREATED)
     public MaintenanceTicket breakdown(@PathVariable String bikeId,
-                                       @Valid @RequestBody MaintenanceRequests.Breakdown request) {
-        return service.reportBreakdown(bikeId, request.actorId(), request.reason());
+                                       @Valid @RequestBody MaintenanceRequests.Breakdown request,
+                                       Authentication authentication) {
+        AuthenticatedActor actor = AuthenticatedActor.from(authentication);
+        return service.reportBreakdown(bikeId, actor.id(), request.reason());
     }
 }

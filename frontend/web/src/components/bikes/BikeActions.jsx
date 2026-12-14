@@ -10,7 +10,6 @@ const CONSEQUENCES = {
   START_TRIP: 'The bike will be marked as in use.',
   END_TRIP: 'The trip ends and the bike becomes available again.',
   SEND_TO_MAINTENANCE: 'A maintenance ticket is created and the bike is taken out of service right away (In maintenance).',
-  COMPLETE_REPAIR: 'The bike goes back to the fleet as Available.',
   RETIRE: 'The bike leaves the active fleet and the live map. Its history is kept. This cannot be undone.',
 }
 
@@ -18,7 +17,7 @@ const REASON_MAX = 500 // same limit as the API
 
 // Buttons for the events the API allows for this role (allowedEvents), each with a confirmation.
 // Retiring also asks to type the bike ID, as in the mockup. `onDone(message)` runs after a success.
-export default function BikeActions({ bike, user, onDone, onError }) {
+export default function BikeActions({ bike, onDone, onError }) {
   const [event, setEvent] = useState(null)
   const [reason, setReason] = useState('')
   const [typedId, setTypedId] = useState('')
@@ -42,10 +41,10 @@ export default function BikeActions({ bike, user, onDone, onError }) {
     try {
       // Maintenance goes through a ticket, so it reaches the technician's queue (the API does the transition).
       if (event === 'SEND_TO_MAINTENANCE') {
-        await createMaintenanceTicket({ bikeId: bike.bikeId, reason: note })
-        onDone(`Maintenance ticket created for ${bike.bikeId}. The bike is now in maintenance.`)
+        const ticket = await createMaintenanceTicket({ bikeId: bike.bikeId, reason: note })
+        onDone(`Ticket ${ticket.code} created for ${bike.bikeId}.`)
       } else {
-        await requestTransition(bike.bikeId, { event, actorRole: user.role, actorId: user.id, reason: note })
+        await requestTransition(bike.bikeId, { event, reason: note })
         onDone(`${label}: done for ${bike.bikeId}.`)
       }
     } catch (error) {

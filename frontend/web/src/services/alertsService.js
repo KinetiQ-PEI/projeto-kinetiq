@@ -1,5 +1,4 @@
-// Alerts (RF10, RF11, RF12).
-// TODO (to confirm with the backend team): endpoint paths are a proposal.
+// Alerts (RF10, RF11, RF12), Fleet Management PR #15.
 //
 // Every alert gets a `handling` field: OPEN, ACKNOWLEDGED or TICKET_OPEN. The API derives it from
 // alerts.acknowledged_at and maintenance_tickets.alert_id (no extra column needed).
@@ -29,7 +28,7 @@ export function acknowledgeAlert(alertId) {
   return fromMock(null)
 }
 
-/** Open a maintenance ticket from an alert (see maintenanceService: the bike goes to IN_MAINTENANCE). */
+/** Open a maintenance ticket from an alert and return it (see maintenanceService for what happens to the bike). */
 export async function createMaintenanceTicket({ alertId, bikeId, reason }) {
   const ticket = await maintenance.createMaintenanceTicket({ alertId, bikeId, reason })
   if (USE_MOCKS) mockHandling.set(alertId, 'TICKET_OPEN')

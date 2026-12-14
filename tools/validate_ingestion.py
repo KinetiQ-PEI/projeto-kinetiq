@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["confluent-kafka>=2.6", "jsonschema>=4.23"]
+# dependencies = ["confluent-kafka==2.16.2", "jsonschema==4.26.0"]
 # ///
 """Valida o pipeline de ingestão MQTT -> Kafka (KIQ-44).
 
@@ -20,7 +20,7 @@ máquina, por isso os relógios são os mesmos e a diferença de timestamps é a
 Uso (com a infraestrutura a correr, ver README "Validar o pipeline"):
     uv run tools/validate_ingestion.py --expected-per-bike 60
     uv run tools/validate_ingestion.py --since-seconds 120      # analisa os últimos 2 minutos
-Sem uv: pip install confluent-kafka jsonschema && python3 tools/validate_ingestion.py ...
+Sem uv: python3 -m pip install -r tools/requirements.txt && python3 tools/validate_ingestion.py ...
 """
 
 import argparse
@@ -103,7 +103,8 @@ def analyse(records, validator):
     return report
 
 
-def evaluate(report, *, interval, max_latency_ms, min_bikes, expected_per_bike):
+def evaluate(report, *, interval, max_latency_ms, min_bikes, expected_per_bike,
+             max_duplicate_rate=0.001):
     """Devolve a lista de (critério, passou, detalhe)."""
     results = []
     valid = sum(len(t) for t in report.per_bike.values())
@@ -141,7 +142,10 @@ def evaluate(report, *, interval, max_latency_ms, min_bikes, expected_per_bike):
                         ", ".join(f"{b}: {n}/{expected_per_bike}" for b, n in sorted(short.items()))
                         or f"{valid} mensagens únicas"))
 
-    results.append(("Duplicados (QoS 1, informativo)", True, f"{report.duplicates} eventIds repetidos"))
+    relevant = valid + report.duplicates
+    duplicate_rate = report.duplicates / relevant if relevant else 0
+    results.append((f"Duplicados < {max_duplicate_rate:.1%}", relevant > 0 and duplicate_rate < max_duplicate_rate,
+                    f"{report.duplicates}/{relevant} ({duplicate_rate:.2%})"))
     return results
 
 
@@ -198,7 +202,13 @@ def main():
     parser.add_argument("--min-bikes", type=int, default=DEFAULT_MIN_BIKES)
     parser.add_argument("--expected-per-bike", type=int,
                         help="mensagens esperadas por bicicleta (o mesmo N do --messages-per-bike)")
+    parser.add_argument("--max-duplicate-rate", type=float, default=0.001)
+    parser.add_argument("--settle-seconds", type=float, default=0,
+                        help="continuar a ler durante N segundos após receber as mensagens esperadas")
+    parser.add_argument("--report", type=Path, default=Path("target/kiq47-ingestion.json"))
     args = parser.parse_args()
+    if not 0 <= args.max_duplicate_rate <= 1 or args.settle_seconds < 0:
+        parser.error("--max-duplicate-rate deve estar entre 0 e 1; --settle-seconds >= 0")
 
     from jsonschema import Draft7Validator, FormatChecker
     validator = Draft7Validator(json.loads(SCHEMA_PATH.read_text()), format_checker=FormatChecker())
@@ -207,15 +217,20 @@ def main():
 
     # Payloads distintos por bicicleta (um duplicado QoS 1 traz os mesmos bytes)
     payloads = defaultdict(set)
+    complete_at = None
 
     def complete(records):
+        nonlocal complete_at
         if args.expected_per_bike is None:
             return False
         last = records[-1]
         if last.key and last.key.startswith(KEY_PREFIX):
             payloads[last.key].add(last.value)
-        return (len(payloads) >= args.min_bikes
-                and all(len(v) >= args.expected_per_bike for v in payloads.values()))
+        enough = (len(payloads) >= args.min_bikes
+                  and all(len(v) >= args.expected_per_bike for v in payloads.values()))
+        if enough and complete_at is None:
+            complete_at = time.monotonic()
+        return enough and time.monotonic() - complete_at >= args.settle_seconds
 
     print(f"A ler {TOPIC} em {args.bootstrap} (Ctrl+C para terminar)...", flush=True)
     try:
@@ -225,7 +240,24 @@ def main():
         return 130
     report = analyse(records, validator)
     results = evaluate(report, interval=args.interval, max_latency_ms=args.max_latency_ms,
-                       min_bikes=args.min_bikes, expected_per_bike=args.expected_per_bike)
+                       min_bikes=args.min_bikes, expected_per_bike=args.expected_per_bike,
+                       max_duplicate_rate=args.max_duplicate_rate)
+
+    valid_count = sum(len(stamps) for stamps in report.per_bike.values())
+    expected_count = args.min_bikes * args.expected_per_bike if args.expected_per_bike is not None else None
+    summary = {
+        "valid_unique": valid_count,
+        "expected": expected_count,
+        "loss_rate": max(0, expected_count - valid_count) / expected_count if expected_count else None,
+        "duplicates": report.duplicates,
+        "duplicate_rate": report.duplicates / (valid_count + report.duplicates)
+        if valid_count + report.duplicates else None,
+        "latency_p95_ms": percentile(report.latencies_ms, 95) if report.latencies_ms else None,
+        "latency_p99_ms": percentile(report.latencies_ms, 99) if report.latencies_ms else None,
+        "passed": all(passed for _, passed, _ in results),
+    }
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
     print(f"\n{report.total} registos lidos ({report.ignored} de outros dispositivos ignorados)\n")
     for bike, stamps in sorted(report.per_bike.items()):
