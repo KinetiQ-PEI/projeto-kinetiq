@@ -48,7 +48,7 @@ class AlertRulesTest {
     @BeforeEach
     void setUp() {
         clock = new MutableClock();
-        rules = new AlertRules(clock, Duration.ofMinutes(2));
+        rules = new AlertRules(clock, Duration.ofMinutes(2), Duration.ofMinutes(1));
     }
 
     private List<AlertEvent> telemetry(String bikeId, int battery, ZoneLocator.ZoneMatch zone) {
@@ -166,6 +166,41 @@ class AlertRulesTest {
         assertThat(telemetry(10, SITE))
                 .extracting(AlertEvent::alertType)
                 .containsExactlyInAnyOrder("LOW_BATTERY", "UNAUTHORIZED_ZONE");
+    }
+
+    // ---------------------------------------------------------------- Telemetria antiga
+
+    private List<AlertEvent> telemetryFrom(Duration ago, int battery, ZoneLocator.ZoneMatch zone) {
+        long timestamp = clock.instant().minus(ago).toEpochMilli();
+        return rules.onTelemetry(new TelemetryReading(BIKE, timestamp, 40.64, -8.65, battery), zone);
+    }
+
+    @Test
+    void oldReadingsGiveNoAlerts() {
+        assertThat(telemetryFrom(Duration.ofMinutes(5), 3, SITE)).isEmpty();
+        assertThat(telemetryFrom(Duration.ofHours(3), 3, SITE)).isEmpty();
+    }
+
+    @Test
+    void readingsUpToTheMaximumAgeStillCount() {
+        assertThat(telemetryFrom(Duration.ofSeconds(60), 80, SITE)).singleElement()
+                .satisfies(a -> assertThat(a.alertType()).isEqualTo("UNAUTHORIZED_ZONE"));
+    }
+
+    @Test
+    void afterABacklogTheFirstCurrentReadingStillAlertsIfTheSituationContinues() {
+        telemetryFrom(Duration.ofMinutes(10), 80, SITE);
+        telemetryFrom(Duration.ofMinutes(9), 80, SITE);
+
+        assertThat(telemetry(80, SITE)).singleElement()
+                .satisfies(a -> assertThat(a.alertType()).isEqualTo("UNAUTHORIZED_ZONE"));
+    }
+
+    @Test
+    void aSituationThatEndedDuringTheBacklogGivesNoAlert() {
+        telemetryFrom(Duration.ofMinutes(10), 80, SITE);
+
+        assertThat(telemetry(80, HUB)).isEmpty();
     }
 
     // ---------------------------------------------------------------- CONNECTION_LOST

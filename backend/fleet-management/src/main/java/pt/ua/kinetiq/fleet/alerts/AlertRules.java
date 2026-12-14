@@ -22,6 +22,11 @@ import java.util.Map;
  * LOW_BATTERY por descida abaixo de cada limite, um UNAUTHORIZED_ZONE por entrada na zona, um
  * CONNECTION_LOST por perda de ligação.
  *
+ * <p>Só contam leituras recentes (até {@code maxTelemetryAge}): depois de o Telemetry Processing ou este
+ * serviço estarem em baixo, o atraso acumulado chega como mensagens novas e geraria alertas de situações que
+ * já passaram. As leituras antigas são ignoradas e não mexem no estado; a primeira leitura atual volta a
+ * avaliar tudo (se a bicicleta ainda estiver na zona proibida, o alerta sai nessa altura).
+ *
  * <p>O estado de cada bicicleta fica em memória. Se o serviço reiniciar, uma condição que já estava
  * ativa volta a gerar um alerta na primeira telemetria; o CONNECTION_LOST só se aplica a bicicletas
  * de que já chegou telemetria desde o arranque.
@@ -45,21 +50,32 @@ public class AlertRules {
 
     private final Clock clock;
     private final Duration connectionTimeout;
+    private final Duration maxTelemetryAge;
     private final Map<String, BikeState> bikes = new HashMap<>();
 
     public AlertRules(Clock clock,
-                      @Value("${kinetiq.alerts.connection-timeout:PT2M}") Duration connectionTimeout) {
+                      @Value("${kinetiq.alerts.connection-timeout:PT2M}") Duration connectionTimeout,
+                      @Value("${kinetiq.alerts.max-telemetry-age:PT1M}") Duration maxTelemetryAge) {
         this.clock = clock;
         this.connectionTimeout = connectionTimeout;
+        this.maxTelemetryAge = maxTelemetryAge;
+    }
+
+    /** True se a leitura é recente o suficiente para gerar alertas (não mais antiga que {@code maxTelemetryAge}). */
+    public boolean isCurrent(TelemetryReading reading) {
+        return !Instant.ofEpochMilli(reading.timestamp()).isBefore(clock.instant().minus(maxTelemetryAge));
     }
 
     /**
      * Avalia uma leitura de telemetria.
      *
      * @param zone a zona onde a bicicleta está (zone_for_point), ou null se estiver fora de todas
-     * @return os alertas novos (normalmente nenhum)
+     * @return os alertas novos (normalmente nenhum; sempre nenhum se a leitura for antiga)
      */
     public synchronized List<AlertEvent> onTelemetry(TelemetryReading reading, ZoneLocator.ZoneMatch zone) {
+        if (!isCurrent(reading)) {
+            return List.of();
+        }
         BikeState state = bikes.computeIfAbsent(reading.bikeId(), id -> new BikeState());
         state.lastSeen = clock.instant();
         state.connectionLost = false;

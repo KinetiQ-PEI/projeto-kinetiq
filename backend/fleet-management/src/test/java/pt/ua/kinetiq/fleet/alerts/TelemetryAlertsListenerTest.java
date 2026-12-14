@@ -36,7 +36,7 @@ class TelemetryAlertsListenerTest {
         zones = mock(ZoneLocator.class);
         publisher = mock(AlertPublisher.class);
         AlertRules rules = new AlertRules(Clock.fixed(Instant.parse("2026-12-08T10:00:00Z"), ZoneOffset.UTC),
-                Duration.ofMinutes(2));
+                Duration.ofMinutes(2), Duration.ofMinutes(1));
         listener = new TelemetryAlertsListener(new ObjectMapper(), zones, rules, publisher);
     }
 
@@ -58,6 +58,15 @@ class TelemetryAlertsListenerTest {
 
         listener.onTelemetry(TELEMETRY.formatted(80));
 
+        verify(publisher, never()).publish(any());
+    }
+
+    @Test
+    void oldTelemetryIsIgnoredWithoutLookingUpTheZone() {
+        // 2026-12-08T09:50:00Z: 10 minutos antes do relógio do teste
+        listener.onTelemetry(TELEMETRY.formatted(80).replace("1796724000000", "1796723400000"));
+
+        verify(zones, never()).zoneAt(anyDouble(), anyDouble());
         verify(publisher, never()).publish(any());
     }
 

@@ -15,7 +15,9 @@ import java.util.Optional;
  * A cada {@code kinetiq.alerts.connection-check-interval} procura bicicletas sem sinal.
  *
  * <p>Grupo próprio, a começar no fim do tópico: no primeiro arranque não reavalia a telemetria antiga
- * (até 7 dias), o que geraria alertas de situações que já passaram.
+ * (até 7 dias), o que geraria alertas de situações que já passaram. Isso não chega quando há atraso
+ * (serviço em baixo, ou o Telemetry Processing a recuperar o que ficou para trás): essas leituras antigas
+ * são ignoradas aqui, antes de procurar a zona (ver {@link AlertRules}).
  */
 @Component
 public class TelemetryAlertsListener {
@@ -49,6 +51,10 @@ public class TelemetryAlertsListener {
             return;
         }
         TelemetryReading r = reading.get();
+        if (!rules.isCurrent(r)) {
+            log.debug("Ignoring old telemetry for bike {} ({} ms)", r.bikeId(), r.timestamp());
+            return;
+        }
         ZoneLocator.ZoneMatch zone = zones.zoneAt(r.latitude(), r.longitude()).orElse(null);
         rules.onTelemetry(r, zone).forEach(publisher::publish);
     }
