@@ -110,14 +110,18 @@ HTTP) e um botão "Retry", e o resto da página continua a funcionar. Se uma atu
 **Live map na API** (`bikes` para as posições, `overview` para as zonas):
 
 - Uma posição com mais de 60 s (`positionAt`) aparece com o marcador só com contorno e "Last seen N min ago" na
-  lista e no cartão "Located bike". Sem posição, a bicicleta não é desenhada, mas aparece na lista com "No position".
+  lista e no cartão "Located bike". Sem posição válida, a bicicleta não é desenhada, mas aparece na lista e no cartão
+  com "No position". Válida = latitude e longitude numéricas, dentro de [-90, 90] e [-180, 180], e diferente de 0,0
+  (o que um GPS envia antes de ter sinal).
 - As bicicletas `RETIRED` não aparecem no mapa nem na lista desta página (continuam na página Bikes).
-- Se `GET /zones` falhar, o mapa desenha só as bicicletas e o filtro de zona mostra o erro com "Retry".
 - As zonas são desenhadas com o retângulo (`bounds`), não com o polígono da tabela `zones`. O mapa mostra a área
-  das zonas (só sem zonas é que se ajusta às bicicletas): uma posição fora dela (ex.: 0,0 de um GPS a arrancar) não
-  é desenhada e aparece na lista com "Outside the map area".
-- Nos dados falsos, as bicicletas em uso mexem-se um pouco a cada pedido, a `MB-2026-061` tem uma posição antiga e
-  a `MB-2026-110` não tem posição e a `MB-2026-120` está em 0,0 (fora do mapa).
+  das zonas: uma posição válida fora dela não é desenhada e aparece na lista com "Outside the map area".
+- Enquanto `GET /zones` carrega pela primeira vez, o mapa mostra "Loading the map…" (a lista já aparece). Se falhar,
+  o filtro de zona mostra o erro com "Retry" e o mapa ajusta-se às bicicletas com posição válida, sem contar as que
+  estão a mais de 50 km da mediana da frota (ex.: uma bicicleta esquecida noutra cidade), que ficam na lista com
+  "Outside the map area".
+- Nos dados falsos, as bicicletas em uso mexem-se um pouco a cada pedido, a `MB-2026-061` tem uma posição antiga, a
+  `MB-2026-110` não tem posição e a `MB-2026-120` está em 0,0 (aparece com "No position").
 
 ### Endpoints que o frontend espera (a confirmar com o backend)
 

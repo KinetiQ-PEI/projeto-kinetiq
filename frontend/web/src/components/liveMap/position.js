@@ -6,8 +6,25 @@ import { clockTolerance } from '../../services/clock.js'
 /** A position older than this (from the bike's own timestamp) is shown as "last seen". */
 export const STALE_POSITION_MS = 60000
 
-/** On the map: coordinates and the time they were recorded (`positionAt`). */
-export const hasPosition = (bike) => bike.latitude != null && bike.longitude != null && bike.positionAt != null
+/**
+ * A position the map can use: numeric latitude and longitude inside [-90, 90] and [-180, 180], and not 0,0
+ * (what a GPS sends before it has a fix). Anything else counts as "No position".
+ */
+export function isValidPosition(bike) {
+  const { latitude: lat, longitude: lng } = bike
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180 &&
+    !(lat === 0 && lng === 0)
+  )
+}
+
+/** On the map: a valid position (isValidPosition) and the time it was recorded (`positionAt`). */
+export const hasPosition = (bike) => isValidPosition(bike) && bike.positionAt != null
 
 /**
  * True when the last position is older than STALE_POSITION_MS at `now`, the current time on the server's clock

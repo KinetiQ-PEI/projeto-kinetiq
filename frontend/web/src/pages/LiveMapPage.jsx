@@ -105,11 +105,15 @@ export default function LiveMapPage() {
 
   const fleet = (bikes.data ?? []).filter(inFleet)
   const inZone = (b) => !zone || b.zoneCode === zone
+  // hasPosition only takes valid positions: 0,0 (GPS without a fix) or out-of-range coordinates are "No position".
   const onMap = fleet.filter(hasPosition)
-  // Same frame as the drawing: a position outside it (e.g. 0,0 from a GPS cold start) is not drawn, and the
-  // list says "Outside the map area".
-  const frame = frameOf(zoneList, onMap)
-  const outside = new Set(onMap.filter((b) => !isOnDrawing(frame, b)).map((b) => b.bikeId))
+  // The map waits for the zones the first time they load: framing it by the bikes meanwhile would make it jump.
+  // Only if the zones fail does it fall back to the bikes.
+  const zonesPending = zones.data == null && zones.status === 'loading'
+  // Same frame as the drawing: a position outside it (e.g. a bike left in another town) is not drawn, and the
+  // list says "Outside the map area". No frame yet (zones still loading): nothing is marked as outside.
+  const frame = zonesPending ? null : frameOf(zoneList, onMap)
+  const outside = new Set(frame ? onMap.filter((b) => !isOnDrawing(frame, b)).map((b) => b.bikeId) : [])
   const visible = onMap.filter((b) => !outside.has(b.bikeId) && inZone(b))
   const listed = fleet.filter(inZone)
   const located = bikeId && bikes.data?.find((b) => b.bikeId === bikeId)
@@ -160,8 +164,16 @@ export default function LiveMapPage() {
                 {zones.data == null && zones.status === 'error' && (
                   <p className="table-empty">The zones could not be loaded: only the bikes are drawn.</p>
                 )}
-                <MapDrawing zones={zoneList} bikes={visible} selectedId={bikeId} now={now} />
-                <MapLegend />
+                {zonesPending ? (
+                  <p role="status" className="loading-text">
+                    Loading the map…
+                  </p>
+                ) : (
+                  <>
+                    <MapDrawing zones={zoneList} bikes={visible} selectedId={bikeId} now={now} />
+                    <MapLegend />
+                  </>
+                )}
               </Card>
               {bikeId && (
                 <LocatedBike

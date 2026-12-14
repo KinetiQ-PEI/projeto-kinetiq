@@ -34,7 +34,7 @@ export const bikes = [
   bike('MB-2026-103', 'AVAILABLE', 2, 71, 'SPORTS_HALL', [40.6343, -8.6571]),
   // Registered but has never sent telemetry: listed on the Live map with "No position", not drawn.
   bike('MB-2026-110', 'AVAILABLE', 0.5, null, null, null),
-  // GPS cold start: reports 0,0. Listed on the Live map with "Outside the map area", not drawn.
+  // GPS cold start: reports 0,0, which is not a valid position. Listed on the Live map with "No position", not drawn.
   bike('MB-2026-120', 'AVAILABLE', 0.2, 100, null, [0, 0]),
 ]
 
