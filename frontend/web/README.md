@@ -113,9 +113,11 @@ HTTP) e um botão "Retry", e o resto da página continua a funcionar. Se uma atu
   lista e no cartão "Located bike". Sem posição, a bicicleta não é desenhada, mas aparece na lista com "No position".
 - As bicicletas `RETIRED` não aparecem no mapa nem na lista desta página (continuam na página Bikes).
 - Se `GET /zones` falhar, o mapa desenha só as bicicletas e o filtro de zona mostra o erro com "Retry".
-- As zonas são desenhadas com o retângulo (`bounds`), não com o polígono da tabela `zones`.
+- As zonas são desenhadas com o retângulo (`bounds`), não com o polígono da tabela `zones`. O mapa mostra a área
+  das zonas (só sem zonas é que se ajusta às bicicletas): uma posição fora dela (ex.: 0,0 de um GPS a arrancar) não
+  é desenhada e aparece na lista com "Outside the map area".
 - Nos dados falsos, as bicicletas em uso mexem-se um pouco a cada pedido, a `MB-2026-061` tem uma posição antiga e
-  a `MB-2026-110` não tem posição.
+  a `MB-2026-110` não tem posição e a `MB-2026-120` está em 0,0 (fora do mapa).
 
 ### Endpoints que o frontend espera (a confirmar com o backend)
 

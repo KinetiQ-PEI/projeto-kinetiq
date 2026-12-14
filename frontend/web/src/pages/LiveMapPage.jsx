@@ -8,15 +8,20 @@ import StateBadge from '../components/StateBadge.jsx'
 import BikesTable from '../components/bikes/BikesTable.jsx'
 import MapDrawing, { MapLegend } from '../components/liveMap/MapDrawing.jsx'
 import { hasPosition, isStale, positionLabel } from '../components/liveMap/position.js'
+import { frameOf, isOnDrawing } from '../components/liveMap/mapFrame.js'
 import useAsync from '../hooks/useAsync.js'
 import usePolling from '../hooks/usePolling.js'
+import useNow from '../hooks/useNow.js'
 import { listBikes } from '../services/bikesService.js'
 import { getZones } from '../services/overviewService.js'
+import { onClockChange, serverNow } from '../services/clock.js'
 import './LiveMapPage.css'
 
 // Until the WebSocket Service exists (RF04), the bikes are polled every 5 s (the simulator sends every 2 s).
 const REFRESH_MS = 5000
 // Three missed refreshes in a row: the indicator turns amber (RNF04).
+// How often the ages of the positions are worked out again ("Last seen …"), with or without new data.
+const CLOCK_TICK_MS = 5000
 const LIVE_STALE_AFTER_MS = 3 * REFRESH_MS
 const ALL_ZONES = ''
 
@@ -25,7 +30,7 @@ const ALL_ZONES = ''
 const inFleet = (bike) => bike.state !== 'RETIRED'
 
 // The bike asked for with ?bike=: where it is, or why it is not on the map.
-function LocatedBike({ bikeId, bike, hiddenByFilter, now }) {
+function LocatedBike({ bikeId, bike, hiddenByFilter, outsideMap, now }) {
   return (
     <Card title="Located bike" className="live-map__located">
       {!bike && <p className="table-empty">Bike {bikeId} was not found.</p>}
@@ -63,6 +68,7 @@ function LocatedBike({ bikeId, bike, hiddenByFilter, now }) {
           ) : (
             <p className="table-empty">This bike has no known position, so it is not on the map.</p>
           )}
+          {outsideMap && <p className="table-empty">Its position is outside the map area, so it is not drawn.</p>}
           {hiddenByFilter && <p className="table-empty">It is hidden by the zone filter.</p>}
         </>
       )}
@@ -80,12 +86,11 @@ export default function LiveMapPage() {
   const [params, setParams] = useSearchParams()
   const bikeId = params.get('bike')?.toUpperCase() ?? null
 
-  // Polling only refreshes (keeps the last data if a request fails): it never moves focus or announces.
-  // The zones hardly change, so they are only asked again while they have never loaded.
-  usePolling(() => {
-    bikes.refresh()
-    if (zones.data == null) zones.refresh()
-  }, REFRESH_MS)
+  // Polling keeps the last data if a request fails: it never moves focus or announces. Each poll waits for
+  // a request still on its way (poll(), never cancelled), and the next poll starts REFRESH_MS after this one
+  // ends, so a slow API gets no pile of requests. The zones hardly change, so they are only asked again while
+  // they have never loaded.
+  usePolling(() => Promise.all([bikes.poll(), zones.data == null && zones.poll()]), REFRESH_MS)
 
   // Every zone is drawn; only hubs are filters (bikes belong to a hub, not to the operating area or a
   // restricted zone). Any other ?zone= counts as no filter, so the select and the list always agree.
@@ -93,14 +98,22 @@ export default function LiveMapPage() {
   const hubs = zoneList.filter((z) => z.kind === 'HUB')
   const zoneParam = params.get('zone') ?? ALL_ZONES
   const zone = hubs.some((z) => z.zoneId === zoneParam) ? zoneParam : ALL_ZONES
-  const now = bikes.updatedAt
+  // A clock that keeps going: if the API stops answering, the positions on screen get older and turn into
+  // "Last seen …" instead of staying "Just now" (the time of the last good load would stand still). It is the
+  // server's clock (Date header of the API responses), so a browser clock that is off does not age them.
+  const now = useNow(CLOCK_TICK_MS, serverNow, onClockChange)
 
   const fleet = (bikes.data ?? []).filter(inFleet)
   const inZone = (b) => !zone || b.zoneCode === zone
   const onMap = fleet.filter(hasPosition)
-  const visible = onMap.filter(inZone)
+  // Same frame as the drawing: a position outside it (e.g. 0,0 from a GPS cold start) is not drawn, and the
+  // list says "Outside the map area".
+  const frame = frameOf(zoneList, onMap)
+  const outside = new Set(onMap.filter((b) => !isOnDrawing(frame, b)).map((b) => b.bikeId))
+  const visible = onMap.filter((b) => !outside.has(b.bikeId) && inZone(b))
   const listed = fleet.filter(inZone)
   const located = bikeId && bikes.data?.find((b) => b.bikeId === bikeId)
+  const locatedOutside = Boolean(located && outside.has(located.bikeId))
 
   function setZone(value) {
     setParams(
@@ -155,14 +168,17 @@ export default function LiveMapPage() {
                   bikeId={bikeId}
                   bike={located}
                   now={now}
-                  hiddenByFilter={Boolean(located && inFleet(located) && hasPosition(located) && !visible.includes(located))}
+                  outsideMap={locatedOutside}
+                  hiddenByFilter={Boolean(
+                    located && inFleet(located) && hasPosition(located) && !locatedOutside && !visible.includes(located),
+                  )}
                 />
               )}
             </div>
 
             <Card title="Bike list" meta={<span role="status">{visible.length} bikes on the map</span>}>
               {listed.length > 0 ? (
-                <BikesTable bikes={listed} selectedId={bikeId} positionsLoadedAt={now} />
+                <BikesTable bikes={listed} selectedId={bikeId} positionsNow={now} outsideMap={outside} />
               ) : (
                 <p className="table-empty">No bikes in this zone.</p>
               )}

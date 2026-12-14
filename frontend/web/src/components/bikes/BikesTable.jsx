@@ -8,10 +8,11 @@ const LOW_BATTERY_PCT = 20
 
 // List of bikes (v_bike_overview). `selectedId` marks the bike open in the detail panel;
 // `linkSearch` keeps the current filters when opening a bike. `data-bike-id` lets the page focus a row's
-// link after the detail panel closes. `positionsLoadedAt` (Live map only) adds a "Position" column: "Just now",
-// "Last seen 3 min ago" or "No position", measured from when the list was loaded.
-export default function BikesTable({ bikes, selectedId, linkSearch, positionsLoadedAt }) {
-  const showPosition = positionsLoadedAt != null
+// link after the detail panel closes. `positionsNow` (Live map only) is the current time and adds a
+// "Position" column: "Just now", "Last seen 3 min ago" or "No position". `outsideMap` (a Set of bike IDs) adds
+// "Outside the map area" for positions the map cannot draw.
+export default function BikesTable({ bikes, selectedId, linkSearch, positionsNow, outsideMap }) {
+  const showPosition = positionsNow != null
   return (
     <div className="table-scroll">
       <table className="data-table bikes-table">
@@ -57,8 +58,9 @@ export default function BikesTable({ bikes, selectedId, linkSearch, positionsLoa
                   <time dateTime={bike.stateChangedAt}>{timeAgo(Date.parse(bike.stateChangedAt))}</time>
                 </td>
                 {showPosition && (
-                  <td className={isStale(bike, positionsLoadedAt) ? 'bikes-table__stale' : undefined}>
-                    {positionLabel(bike, positionsLoadedAt)}
+                  <td className={isStale(bike, positionsNow) ? 'bikes-table__stale' : undefined}>
+                    {positionLabel(bike, positionsNow)}
+                    {outsideMap?.has(bike.bikeId) && <span className="bikes-table__outside">Outside the map area</span>}
                   </td>
                 )}
               </tr>
