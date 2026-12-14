@@ -31,9 +31,11 @@ const stateResponse = (bike, role) => ({
   allowedEvents: mockAllowedEvents(bike.state, role),
 })
 
-/** Every bike with state, battery, position (latitude/longitude), zone and open tickets. */
+/** Every bike with state, battery, position (latitude/longitude, positionAt), zone and open tickets. */
 export function listBikes() {
-  return USE_MOCKS ? fromMock(store.bikes) : getJson('/bikes')
+  if (!USE_MOCKS) return getJson('/bikes')
+  const now = Date.now()
+  return fromMock(store.bikes.map((bike) => mock.withLivePosition(bike, now)))
 }
 
 /** Current state and the events the signed-in user's role may request next (`allowedEvents`). */

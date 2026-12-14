@@ -32,7 +32,33 @@ export const bikes = [
   bike('MB-2026-074', 'AVAILABLE', 3, 92, 'LIBRARY_HUB', [40.6463, -8.6462]),
   bike('MB-2026-088', 'IN_USE', 0.03, 57, 'NORTH_CAMPUS', [40.6457, -8.6622]),
   bike('MB-2026-103', 'AVAILABLE', 2, 71, 'SPORTS_HALL', [40.6343, -8.6571]),
+  // Registered but has never sent telemetry: listed on the Live map with "No position", not drawn.
+  bike('MB-2026-110', 'AVAILABLE', 0.5, null, null, null),
+  // GPS cold start: reports 0,0, which is not a valid position. Listed on the Live map with "No position", not drawn.
+  bike('MB-2026-120', 'AVAILABLE', 0.2, 100, null, [0, 0]),
 ]
+
+// Live map: how long before each request the fake positions were recorded (ms). Default 3 s; MB-2026-061
+// has been silent for 3 h, so it shows as an old position ("Last seen 3 h ago", outline-only marker).
+const POSITION_AGE_MS = { 'MB-2026-061': 3 * 60 * 60 * 1000 }
+const DEFAULT_POSITION_AGE_MS = 3000
+// Bikes in use drift a little (about 30 m) on each request, so the Live map shows its polling without the
+// simulator. They stay inside their zone.
+const DRIFT = 0.0003
+
+/** A bike as GET /bikes returns it at `now`: `positionAt` set (null without a position), in-use bikes moved. */
+export function withLivePosition(bike, now) {
+  if (bike.latitude == null || bike.longitude == null) return { ...bike, positionAt: null }
+  const positionAt = new Date(now - (POSITION_AGE_MS[bike.bikeId] ?? DEFAULT_POSITION_AGE_MS)).toISOString()
+  if (bike.state !== 'IN_USE') return { ...bike, positionAt }
+  const phase = Number(bike.bikeId.slice(-3)) // each bike moves on its own
+  return {
+    ...bike,
+    positionAt,
+    latitude: bike.latitude + DRIFT * Math.sin(now / 20000 + phase),
+    longitude: bike.longitude + DRIFT * Math.cos(now / 20000 + phase),
+  }
+}
 
 function step(bikeId, fromState, toState, event, actorRole, actorId, reason, changedDaysAgo) {
   return { bikeId, fromState, toState, event, actorRole, actorId, reason, occurredAt: daysAgo(changedDaysAgo) }

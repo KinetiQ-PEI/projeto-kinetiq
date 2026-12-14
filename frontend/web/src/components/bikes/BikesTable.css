@@ -19,3 +19,16 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+/* Live map: an old position is said in the text ("Last seen …"); the colour only adds to it. */
+.bikes-table__stale {
+  color: var(--color-warning-text);
+  font-weight: 600;
+}
+
+/* Live map: a position the map cannot draw (e.g. 0,0 from a GPS cold start). */
+.bikes-table__outside {
+  display: block;
+  color: var(--color-text-subtle);
+  font-size: 12px;
+}

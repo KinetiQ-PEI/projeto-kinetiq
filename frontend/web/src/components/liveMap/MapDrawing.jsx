@@ -1,9 +1,13 @@
 import { BIKE_STATUS } from '../../data/bikeStatus.js'
+import { isStale } from './position.js'
+import { frameOf, isOnDrawing, project } from './mapFrame.js'
 import './MapDrawing.css'
 
-// Schematic campus drawing (no map library yet: the team has not chosen one). Zones and bikes are placed
-// by latitude/longitude inside the rectangle that holds every zone. It is a picture only: the same bikes
-// are in the table below it (RNF06), so markers are not focusable.
+// Schematic campus map (no map library yet: the team has not chosen one). Zones and bikes are placed by
+// latitude/longitude inside the rectangle of the zones (of the bikes when there are no zones, see mapFrame.js);
+// a bike outside it is not drawn, and the page lists it as "Outside the map area". It is a picture only: the
+// same bikes are in the table below it (RNF06), so markers are not focusable. A bike whose last position is
+// old has an outline-only marker (not colour alone).
 
 // Marker shape per state, so the state is not shown by colour alone (WCAG 1.4.1).
 const SHAPES = { AVAILABLE: 'circle', IN_USE: 'triangle', IN_MAINTENANCE: 'diamond' }
@@ -17,39 +21,21 @@ const ZONE_KINDS = {
 }
 const zoneKind = (z) => ZONE_KINDS[z.kind] ?? ZONE_KINDS.HUB
 
-function describe(zones, bikeCount) {
+function describe(zones, bikeCount, staleCount) {
   const area = zones.find((z) => z.kind === 'OPERATING_AREA')
   const hubs = zones.filter((z) => z.kind !== 'OPERATING_AREA' && z.kind !== 'RESTRICTED').length
   const restricted = zones.filter((z) => z.kind === 'RESTRICTED').map((z) => z.name)
   return [
     'Schematic campus map',
     area && `operating area ${area.name}`,
-    `${hubs} zones`,
+    zones.length > 0 ? `${hubs} zones` : 'zones not available',
     restricted.length > 0 && `restricted zone: ${restricted.join(', ')}`,
-    `${bikeCount} bikes. The bike list below has the same information.`,
+    `${bikeCount} bikes`,
+    staleCount > 0 && `${staleCount} not seen for over a minute`,
   ]
     .filter(Boolean)
     .join(', ')
-}
-
-function frameOf(zones) {
-  const all = zones.map((z) => z.bounds)
-  return {
-    south: Math.min(...all.map((b) => b.south)),
-    west: Math.min(...all.map((b) => b.west)),
-    north: Math.max(...all.map((b) => b.north)),
-    east: Math.max(...all.map((b) => b.east)),
-  }
-}
-
-// Latitude/longitude -> % of the drawing (left, top), with a margin around the zones.
-const MARGIN = 4
-function project(frame, lat, lng) {
-  const scale = (v) => MARGIN + v * (100 - 2 * MARGIN)
-  return {
-    left: scale((lng - frame.west) / (frame.east - frame.west)),
-    top: scale((frame.north - lat) / (frame.north - frame.south)),
-  }
+    .concat('. The bike list below has the same information.')
 }
 
 export function MapLegend() {
@@ -61,6 +47,10 @@ export function MapLegend() {
           {BIKE_STATUS[state].label} ({shape})
         </li>
       ))}
+      <li>
+        <span className="map-marker map-marker--circle is-stale" style={{ '--marker-color': 'var(--color-text-subtle)' }} aria-hidden="true" />
+        Not seen for over 1 min (outline only)
+      </li>
       <li>
         <span className="map-drawing__ring map-drawing__ring--legend" aria-hidden="true" />
         Located bike (ring and label)
@@ -77,10 +67,14 @@ export function MapLegend() {
   )
 }
 
-export default function MapDrawing({ zones, bikes, selectedId }) {
+// `bikes` must all have a position (`frameOf` must get the same zones and bikes as the page); `now` is the
+// current time (for the outline-only old positions).
+export default function MapDrawing({ zones, bikes, selectedId, now }) {
   const located = zones.filter((z) => z.bounds).sort((a, b) => zoneKind(a).order - zoneKind(b).order)
-  if (located.length === 0) return <p className="table-empty">No zone geometry to draw.</p>
-  const frame = frameOf(located)
+  const frame = frameOf(located, bikes)
+  if (!frame) return <p className="table-empty">Nothing to draw yet.</p>
+  const drawn = bikes.filter((b) => isOnDrawing(frame, b))
+  const staleCount = drawn.filter((b) => isStale(b, now)).length
   const at = (lat, lng) => {
     const { left, top } = project(frame, lat, lng)
     return { left: `${left}%`, top: `${top}%` }
@@ -90,7 +84,7 @@ export default function MapDrawing({ zones, bikes, selectedId }) {
     <div
       className="map-drawing"
       role="img"
-      aria-label={describe(located, bikes.length)}
+      aria-label={describe(located, drawn.length, staleCount)}
     >
       <svg viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <rect width="1000" height="640" className="map-drawing__ground" />
@@ -125,8 +119,9 @@ export default function MapDrawing({ zones, bikes, selectedId }) {
         )
       })}
 
-      {bikes.map((b) => {
+      {drawn.map((b) => {
         const selected = b.bikeId === selectedId
+        const stale = isStale(b, now)
         return (
           <span
             key={b.bikeId}
@@ -136,7 +131,7 @@ export default function MapDrawing({ zones, bikes, selectedId }) {
           >
             <span className={selected ? 'map-drawing__ring' : undefined}>
               <span
-                className={`map-marker map-marker--${SHAPES[b.state] ?? 'circle'}`}
+                className={`map-marker map-marker--${SHAPES[b.state] ?? 'circle'} ${stale ? 'is-stale' : ''}`}
                 style={{ '--marker-color': BIKE_STATUS[b.state]?.color }}
               />
             </span>
