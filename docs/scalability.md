@@ -113,8 +113,12 @@ docker compose --profile simulation stop simulator          # não misturar o tr
 docker compose --profile app --profile monitoring up -d     # opcional: Grafana em http://localhost:3000
 
 uv run tools/stress_test_pipeline.py                        # ~5 min; relatório em target/kiq54-stress.json
+
+# Escalabilidade: libertar o CPU (parar também contentores de outros projetos, ver `docker ps`)
+docker compose --profile app stop kafka-connect fleet-management keycloak
 uv run tools/scalability_test.py                            # ~3 min; relatório em target/kiq54-scalability.json
 uv run tools/scalability_test.py --replicas 1,2,3,4         # mostra o teto das 3 partições
+docker compose --profile app up -d kafka-connect fleet-management keycloak
 ```
 
 Sem `uv`: `python3 -m pip install -r tools/requirements.txt` e `python3 tools/...`. As duas ferramentas
@@ -126,24 +130,43 @@ capturas de ecrã para a apresentação.
 
 ## 5. Resultados
 
-Máquina: _(CPU, RAM, SO)_ · Data: _(dd/mm/aaaa)_ · Commit: _(hash)_
+Máquina: ThinkPad T480s (4 núcleos / 8 threads, 16 GB RAM), Ubuntu, tudo em Docker na mesma máquina ·
+Data: 13/12/2026 · Branch: `feature/KIQ-54-stress-scalability`
 
 ### Stress
 
 | msg/s pedidas | enviadas | perdidas | processadas/s | p95 (ms) | p99 (ms) | InfluxDB completo após (s) | Resultado |
-| 250 | 14999 | 0 | 250 | 13 | 19 | 0,36 | OK |
-| 500 | 29998 | 0 | 500 | 28 | 48 | 0,18 | OK |
-| 750 | 44998 | 0 | 750 | 41 | 52 | 0,50 | OK |
-| 1000 | 59998 | 0 | 1000 | 89 | 135 | 0,52 | OK |
+|---|---|---|---|---|---|---|---|
+| 250 | 14 999 | 0 | 250 | 13 | 19 | 0,36 | OK |
+| 500 | 29 998 | 0 | 500 | 28 | 48 | 0,18 | OK |
+| 750 | 44 998 | 0 | 750 | 41 | 52 | 0,50 | OK |
+| 1000 | 59 998 | 0 | 1000 | 89 | 135 | 0,52 | OK |
 
-Máxima cadência sustentada: _ msg/s · Ponto de rutura: _ msg/s · Primeiro limite atingido: _(gerador,
-MQTT Source, processamento ou InfluxDB Sink)_
+Máxima cadência sustentada: 1000 msg/s, o dobro do RNF15, sem perdas nem duplicados. Ponto de rutura:
+não atingido até 1000 msg/s. O p95 fica 5x abaixo do limite do RNF14 e o InfluxDB fica completo menos de
+0,6 s após cada patamar. A latência sobe com a carga (p95 de 13 para 89 ms), mas é estável dentro de cada
+patamar: as janelas de 10 s a 1000 msg/s variam entre 51 e 139 ms, sem atraso acumulado.
 
 ### Escalabilidade
 
+Executada com o Kafka Connect, a fleet-management, o Keycloak e os contentores de outros projetos parados.
+
 | Réplicas | Consumidores úteis | Débito estável (msg/s) | Speedup | Escoamento (s) | Perdidas | Partições por réplica |
 |---|---|---|---|---|---|---|
-| 1 | 1 | | 1,00× | | | |
-| 2 | 2 | | | | | |
-| 3 | 3 | | | | | |
-| 4 | 3 | | | | | |
+| 1 | 1 | 922 | 1,00× | 34 | 0 | c1: 0, 1, 2 |
+| 2 | 2 | 1263 | 1,37× | 27 | 0 | c1: 0, 1 · c2: 2 |
+| 3 | 3 | 1505 | 1,63× | 23 | 0 | c1: 0 · c2: 1 · c3: 2 |
+
+- **RNF16:** o débito sobe com as réplicas (1,63× com 3 consumidores) e o Kafka distribui as partições
+  pelos membros do grupo sem configuração extra. Numa execução com 4 réplicas, a 4.ª ficou sem
+  partições (`c4: []`): o limite são as 3 partições do `raw`.
+- **RNF18:** em todas as execuções, as 30 000 mensagens escritas com o serviço parado foram processadas
+  depois, sem perdas nem duplicados.
+- **Porque não é 3x:** o Kafka corre na mesma máquina e o trabalho dele cresce com o débito. Com 1 réplica,
+  o `docker stats` já mostrava o Kafka a ~250% de CPU e a réplica a ~300% (contando o GC e o JIT). Com os
+  4 núcleos ocupados, cada réplica nova acrescenta menos. A primeira tentativa, com um contentor de outro
+  projeto a gastar ~3 núcleos, ficou plana em ~1100 msg/s com 1, 2 ou 3 réplicas. O speedup mede a
+  máquina tanto como o serviço: com o broker e as réplicas em máquinas diferentes, o teto passa a ser o
+  número de partições.
+- Os números variam entre execuções no mesmo portátil (1 réplica: 922 a 1302 msg/s), por isso o que
+  conta é a relação entre as linhas medidas na mesma execução.
