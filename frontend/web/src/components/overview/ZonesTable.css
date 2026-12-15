@@ -1,0 +1,31 @@
+.zones-table {
+  min-width: 620px;
+}
+
+.zones-table__availability {
+  width: 34%;
+}
+
+.zones-table__meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zones-table__track {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.zones-table__fill {
+  height: 100%;
+  background: var(--color-success);
+}
+
+.zones-table__value {
+  width: 40px;
+  text-align: right;
+}

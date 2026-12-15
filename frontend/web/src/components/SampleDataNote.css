@@ -1,0 +1,22 @@
+.sample-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: 8px;
+  background: var(--color-warning-bg);
+  color: var(--color-text-strong);
+  font-size: 13px;
+}
+
+.sample-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-warning-text);
+}
+
+.sample-note strong {
+  color: var(--color-warning-text);
+}

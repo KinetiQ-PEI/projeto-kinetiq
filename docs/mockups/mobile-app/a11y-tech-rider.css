@@ -1,0 +1,11 @@
+/* KinetiQ mockups — WCAG 2.2 AA corrections for the technician flow and the rider app (loaded after a11y.css).
+   Each rule names the success criterion it fixes and its ID in the audit matrix. */
+
+/* 1.4.3 Contrast (Minimum), A24: small grey labels on #F0F3F8 boxes ("Cause metric") were 4.47:1, the same pair A06 fixed in table headers. */
+html:not([data-theme="dark"]) [style*="background: #F0F3F8"] > span[style*="color: #667085"]{color:#5B6478 !important}
+
+/* 2.5.8 Target Size (Minimum), A29: back links and work order IDs were 18–20 px tall. Same treatment as the overview links in a11y.css. */
+main > a[style^="align-self: flex-start; font-weight: 600; font-size: 14px"],
+td > a[href^="tech-work-order.html"][style^="font-family"]{display:inline-block;padding:6px 4px;margin:-6px -4px}
+/* Padding and negative margin cancel out (the hit area grows to 32 px, nothing moves). Hidden live regions sit at the top so they don't add height. */
+body > .kq-sr{top:0;left:0}

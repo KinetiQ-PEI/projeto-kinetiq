@@ -1,0 +1,64 @@
+/* Wide card + narrow card side by side, stacked on narrow screens. */
+.reports__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .reports__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.reports__note,
+.reports__text {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-subtle);
+}
+
+.reports__text {
+  font-size: 15px;
+  color: var(--color-text-strong);
+}
+
+.reports__patterns {
+  min-width: 560px;
+}
+
+.co2-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.co2-bars li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+
+.co2-bars__value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.co2-bars__track {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-neutral-bg);
+}
+
+.co2-bars__bar {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-success);
+}

@@ -1,0 +1,30 @@
+.bikes-page__list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.bikes-page__count {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+/* List only, or list + detail panel side by side (stacked on narrow screens). */
+.bikes-page__layout {
+  display: grid;
+  /* minmax(0, …): the column may shrink below the table's min-width, so only the table scrolls. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.bikes-page__layout.has-detail {
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+}
+
+@media (max-width: 1100px) {
+  .bikes-page__layout.has-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

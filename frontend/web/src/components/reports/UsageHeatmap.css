@@ -1,0 +1,46 @@
+.heatmap {
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.heatmap th {
+  font-weight: 600;
+  color: var(--color-text-subtle);
+}
+
+.heatmap tbody th {
+  padding-right: 8px;
+  text-align: left;
+}
+
+.heatmap__cell {
+  min-width: 34px;
+  height: 30px;
+  border-radius: 6px;
+  text-align: center;
+}
+
+/* Text stays ≥ 4.5:1 on every shade (dark on the light ones, white on the darkest). */
+.heatmap__cell--0 { background: var(--color-neutral-bg); color: var(--color-text-strong); }
+.heatmap__cell--1 { background: #dbe6fd; color: var(--color-text); }
+.heatmap__cell--2 { background: var(--color-chart-bar); color: var(--color-text); }
+.heatmap__cell--3 { background: #7ea6f4; color: var(--color-text); }
+.heatmap__cell--4 { background: var(--color-primary); color: #ffffff; font-weight: 600; }
+
+.heatmap__legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-subtle);
+}
+
+.heatmap__legend .heatmap__cell {
+  display: inline-block;
+  min-width: 18px;
+  height: 12px;
+  border-radius: 3px;
+}

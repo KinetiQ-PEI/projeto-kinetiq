@@ -1,0 +1,72 @@
+server:
+  # A 8080 fica para a API Gateway (ver README do repositório)
+  port: ${SERVER_PORT:8081}
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+spring:
+  application:
+    name: fleet-management
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/kinetiq}
+    username: ${DB_USER:kinetiq}
+    password: ${DB_PASSWORD:kinetiq}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # O esquema é gerido pelo Flyway (src/main/resources/db/migration); o Hibernate só confirma.
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      properties:
+        # O JSON sai limpo, sem cabeçalhos de tipo Java (consumidores em Python/Node também o leem)
+        spring.json.add.type.headers: false
+    consumer:
+      # Os listeners recebem o JSON como texto e leem-no com o ObjectMapper (mensagens inválidas são ignoradas)
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+  mvc:
+    problemdetails:
+      enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # O Keycloak emite os tokens sempre com este issuer (KC_HOSTNAME no docker-compose.yml)
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/kinetiq}
+          # Chaves públicas para validar a assinatura; dentro do compose é http://keycloak:8080/...
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/kinetiq/protocol/openid-connect/certs}
+
+kinetiq:
+  topics:
+    fleet-status: ${KINETIQ_TOPIC_FLEET_STATUS:fleet.events.status}
+    telemetry-processed: ${KINETIQ_TOPIC_TELEMETRY_PROCESSED:telemetry.device.processed}
+    fleet-alerts: ${KINETIQ_TOPIC_FLEET_ALERTS:fleet.alerts}
+  alerts:
+    # CONNECTION_LOST: tempo sem telemetria até haver alerta e de quanto em quanto tempo se verifica
+    connection-timeout: ${KINETIQ_ALERTS_CONNECTION_TIMEOUT:PT2M}
+    connection-check-interval: ${KINETIQ_ALERTS_CONNECTION_CHECK_INTERVAL:PT15S}
+    # Leituras mais antigas do que isto não geram alertas (atraso depois de um serviço estar em baixo)
+    max-telemetry-age: ${KINETIQ_ALERTS_MAX_TELEMETRY_AGE:PT1M}
