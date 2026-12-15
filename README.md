@@ -8,6 +8,102 @@ pequena do mesmo problema.
 
 **[Visão geral do projeto →](docs/overview.md)** (problema, quem usa, um dia na frota e o porquê da arquitetura)
 
+## Demo MS4: do simulador à dashboard
+
+```
+simulador ─MQTT─▶ Mosquitto ─▶ Kafka (raw) ─▶ Telemetry Processing ─▶ Kafka (processed) ─┬─▶ InfluxDB (histórico)
+                                                                                         └─▶ Fleet Management ─▶ PostgreSQL
+                                                         dashboard web ─▶ API Gateway ─▶ Fleet Management
+```
+
+Cenário: as bicicletas do simulador movem-se, uma entra na `CONSTRUCTION_SITE` e gera um alerta
+`UNAUTHORIZED_ZONE`, o operador abre um ticket (a bicicleta vai para `IN_MAINTENANCE`) e o técnico
+resolve-o (volta a `AVAILABLE`). Com as imagens já construídas, corre do zero em ~5 minutos.
+
+**Antes da apresentação (uma vez, demora):** construir as imagens e instalar a dashboard, para a demo não
+depender da rede.
+
+```bash
+docker compose --profile app --profile simulation build
+(cd frontend/web && npm ci)
+```
+
+**0. Arrancar do zero** (terminal 1, ~2 min)
+
+```bash
+docker compose --profile app --profile simulation down -v
+docker compose --profile app up -d --wait \
+  influxdb kafka-connect-init telemetry-processing fleet-management api-gateway kafka-ui
+```
+
+O comando só termina quando está tudo pronto. Ver: `docker compose ps -a` com os serviços `healthy` e
+`mosquitto-certs`, `kafka-init` e `kafka-connect-init` em `Exited (0)`. Se o `kafka-connect-init` falhar,
+voltar a correr `docker compose up kafka-connect-init`.
+
+**1. Dashboard** (terminal 2)
+
+```bash
+cd frontend/web
+VITE_REAL_API=overview,bikes,maintenance,alerts npm run dev
+```
+
+Abrir http://localhost:5173 e entrar como `operator` / `operator`. Ver: Overview com as 5 bicicletas
+(`MB-2026-001` a `005`) em `Available` e sem alertas.
+
+**2. Bicicletas a mover-se** (terminal 1)
+
+```bash
+SIM_SEED=164 docker compose up -d simulator
+```
+
+Ver: **Live map** com as 5 bicicletas a andar no circuito (atualiza de 5 em 5 s) e a zona proibida
+*Construction site* a vermelho; em **Bikes**, bateria, zona e posição de cada uma. Com `SIM_SEED=164`, a
+`MB-2026-001` entra na zona proibida ~1 min depois; a seguinte só ~4 min mais tarde.
+
+**3. Alerta** (~1 min depois de arrancar o simulador)
+
+Ver: a `MB-2026-001` entra na *Construction site* e aparece no **Overview → Open alerts** um alerta
+`UNAUTHORIZED_ZONE`, "Entered restricted zone (CONSTRUCTION_SITE)". O Overview atualiza de 30 em 30 s
+(ou recarregar a página).
+
+**4. Operador cria o ticket**
+
+No alerta: clicar no título → **Create maintenance ticket** → **Create ticket**. Ver: o alerta passa a
+"Ticket open"; em **Bikes → MB-2026-001**, estado `In maintenance` e, no histórico,
+`AVAILABLE → IN_MAINTENANCE` (`SEND_TO_MAINTENANCE`, Fleet operator); em **Maintenance**, o ticket `OPEN`.
+
+**5. Técnico resolve**
+
+Menu do utilizador → **Sign out** e entrar como `technician` / `technician`. Em **Maintenance**, no ticket:
+**Claim** → **Resolve** → *Repaired* → **Resolve as Repaired**. Ver: ticket `RESOLVED`; em
+**Bikes → MB-2026-001**, estado `Available` e, no histórico, `IN_MAINTENANCE → AVAILABLE`
+(`COMPLETE_REPAIR`, Technician); o alerta sai do Overview.
+
+**Fim:** `docker compose stop simulator` (ou `--profile app --profile simulation down -v` para apagar tudo).
+
+Notas para a apresentação:
+
+- A telemetria do simulador diz `IN_USE`, mas o estado da bicicleta só muda pelo ciclo de vida (app,
+  dashboard, tickets). Por isso as bicicletas andam no mapa em `Available`, e a `MB-2026-001` continua a
+  andar depois de ir para manutenção: o simulador não sabe do ticket.
+- Kafka UI em http://localhost:8089 (tópicos `telemetry.device.processed` e
+  `fleet.alerts`), logs com `docker compose logs -f fleet-management`.
+- Plano B: o vídeo da demo está na pasta partilhada da equipa.
+
+**Ensaio automático (sem browser).** O [tools/demo_e2e.py](tools/demo_e2e.py) faz pela API Gateway o que na
+demo se faz na dashboard: confirma que as bicicletas se mexem, espera pelo alerta, abre o ticket como
+`operator` e resolve-o como `technician`. Não precisa da dashboard (passo 1), só do stack e do simulador.
+Termina com código 0 se tudo passar. Como abre e resolve um ticket, no fim volta-se ao zero com `down -v`.
+
+```bash
+docker compose --profile app --profile simulation down -v
+docker compose --profile app up -d --wait \
+  influxdb kafka-connect-init telemetry-processing fleet-management api-gateway kafka-ui
+SIM_SEED=164 docker compose up -d simulator
+python3 tools/demo_e2e.py        # ~1-2 min; só biblioteca padrão; --help para outros endereços e timeouts
+docker compose --profile app --profile simulation down -v
+```
+
 ## Ambiente base (Docker Compose)
 
 Infraestrutura partilhada pelos serviços Spring Boot. Requisitos: Docker + Docker Compose v2.
